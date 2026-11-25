@@ -1,0 +1,12 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Build
+target/
+
+# Environment
+.env
+.env.*
+!.env.example
