@@ -19,9 +19,9 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          DB_URL: vdu
-          DB_USERNAME: vdu
-          DB_PASSWORD: vdu
+          POSTGRES_DB: vdu_db
+          POSTGRES_USER: vdu_user
+          POSTGRES_PASSWORD: vdu_local_password
         ports:
           - 5432:5432
         options: >-
