@@ -3,9 +3,9 @@ services:
     image: postgres:17-alpine
     container_name: vdu-postgres
     environment:
-      POSTGRES_DB: vdu_db
-      POSTGRES_USER: vdu_user
-      POSTGRES_PASSWORD: vdu_local_password
+      DB_URL: vdu_db
+      DB_USERNAME: vdu_user
+      DB_PASSWORD: vdu_local_password
     ports:
       - "5432:5432"
     volumes:
