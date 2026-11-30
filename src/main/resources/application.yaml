@@ -12,3 +12,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      expiration: ${JWT_EXPIRATION:PT1H}
