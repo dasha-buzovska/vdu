@@ -1,11 +1,14 @@
 package com.project.vdu.auth.controller;
 
 import com.project.vdu.auth.dto.LoginResponse;
+import com.project.vdu.auth.service.AdminBootstrapService;
+import com.project.vdu.auth.service.InvalidBootstrapTokenException;
 import com.project.vdu.security.JwtProperties;
 import com.project.vdu.user.User;
 import com.project.vdu.user.UserRepository;
 import com.project.vdu.user.UserRole;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -18,6 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -27,7 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"spring.datasource.password=",
 		"spring.datasource.driver-class-name=org.h2.Driver",
 		"app.security.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-		"app.security.jwt.expiration=PT1H"
+		"app.security.jwt.expiration=PT1H",
+		"ADMIN_BOOTSTRAP_TOKEN=test-only-bootstrap-token"
 })
 @AutoConfigureMockMvc
 class AuthControllerTests {
@@ -49,6 +54,11 @@ class AuthControllerTests {
 
 	@Autowired
 	private ObjectMapper objectMapper;
+
+	@BeforeEach
+	void clearUsers() {
+		userRepository.deleteAllInBatch();
+	}
 
 	@Test
 	void validCredentialsReturnJwtAndExpiration() throws Exception {
@@ -103,6 +113,113 @@ class AuthControllerTests {
 		assertBadRequest("""
 				{"password":"password"}
 				""");
+	}
+
+	@Test
+	void bootstrapCreatesAdminWithBcryptAndSafeResponseAndAdminCanLogin() throws Exception {
+		String rawPassword = "bootstrap-password";
+		MvcResult result = mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"INITIAL-ADMIN@example.com","password":"bootstrap-password"}
+								"""))
+				.andExpect(status().isCreated())
+				.andReturn();
+
+		String body = result.getResponse().getContentAsString();
+		var response = objectMapper.readTree(body);
+		assertThat(response.propertyNames()).containsExactlyInAnyOrder("id", "email", "role");
+		assertThat(response.get("email").asString()).isEqualTo("initial-admin@example.com");
+		assertThat(response.get("role").asString()).isEqualTo("ADMIN");
+		assertThat(body).doesNotContain(rawPassword, "passwordHash", "test-only-bootstrap-token");
+
+		User admin = userRepository.findByEmail("initial-admin@example.com").orElseThrow();
+		assertThat(admin.getRole()).isEqualTo(UserRole.ADMIN);
+		assertThat(admin.getPasswordHash()).isNotEqualTo(rawPassword);
+		assertThat(passwordEncoder.matches(rawPassword, admin.getPasswordHash())).isTrue();
+
+		mockMvc.perform(post("/api/auth/login")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"initial-admin@example.com","password":"bootstrap-password"}
+								"""))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void bootstrapRequiresConfiguredTokenAndRejectsRepeatOrExistingAdmin() throws Exception {
+		String request = """
+				{"email":"initial-admin@example.com","password":"bootstrap-password"}
+				""";
+
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(request))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "wrong-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(request))
+				.andExpect(status().isUnauthorized());
+
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(request))
+				.andExpect(status().isCreated());
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"another-admin@example.com","password":"another-password"}
+								"""))
+				.andExpect(status().isConflict());
+		assertThat(userRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void bootstrapIsDisabledWhenTokenIsNotConfigured() {
+		AdminBootstrapService disabledService = new AdminBootstrapService(
+				userRepository, passwordEncoder, "");
+
+		assertThatThrownBy(() -> disabledService.createAdmin(
+				"test-only-bootstrap-token", "disabled@example.com", "bootstrap-password"))
+				.isInstanceOf(InvalidBootstrapTokenException.class);
+		assertThat(userRepository.count()).isZero();
+	}
+
+	@Test
+	void existingAdminPreventsBootstrap() throws Exception {
+		createUser("already-admin@example.com", "existing-password", UserRole.ADMIN);
+
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"another-admin@example.com","password":"another-password"}
+								"""))
+				.andExpect(status().isConflict());
+		assertThat(userRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void invalidBootstrapRequestReturnsBadRequest() throws Exception {
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"invalid-email","password":"short"}
+								"""))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/auth/bootstrap-admin")
+						.header("X-Admin-Bootstrap-Token", "test-only-bootstrap-token")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"email":"admin@example.com"}
+								"""))
+				.andExpect(status().isBadRequest());
+		assertThat(userRepository.count()).isZero();
 	}
 
 	private User createUser(String email, String password, UserRole role) {
