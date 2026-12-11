@@ -1,5 +1,7 @@
 package com.project.vdu.auth.controller;
 
+import com.project.vdu.auth.service.AdminAlreadyExistsException;
+import com.project.vdu.auth.service.InvalidBootstrapTokenException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.AuthenticationException;
@@ -17,6 +19,16 @@ public class AuthExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	ProblemDetail handleInvalidRequest() {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid login request");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request");
+	}
+
+	@ExceptionHandler(InvalidBootstrapTokenException.class)
+	ProblemDetail handleInvalidBootstrapToken() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Invalid bootstrap token");
+	}
+
+	@ExceptionHandler(AdminAlreadyExistsException.class)
+	ProblemDetail handleAdminAlreadyExists() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Administrator already exists");
 	}
 }
