@@ -1,5 +1,6 @@
 package com.project.vdu.auth.controller;
 
+import com.project.vdu.auth.dto.CurrentUserResponse;
 import com.project.vdu.auth.dto.LoginResponse;
 import com.project.vdu.auth.service.AdminBootstrapService;
 import com.project.vdu.auth.service.InvalidBootstrapTokenException;
@@ -7,21 +8,28 @@ import com.project.vdu.security.JwtProperties;
 import com.project.vdu.user.User;
 import com.project.vdu.user.UserRepository;
 import com.project.vdu.user.UserRole;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,6 +56,9 @@ class AuthControllerTests {
 
 	@Autowired
 	private JwtDecoder jwtDecoder;
+
+	@Autowired
+	private JwtEncoder jwtEncoder;
 
 	@Autowired
 	private JwtProperties jwtProperties;
@@ -113,6 +124,47 @@ class AuthControllerTests {
 		assertBadRequest("""
 				{"password":"password"}
 				""");
+	}
+
+	@Test
+	void currentUserReturnsPersistedDetailsForJwtSubjectAndIgnoresClientId() throws Exception {
+		User user = createUser("current-user@example.com", "password", UserRole.USER);
+		String token = tokenFor(user.getId().toString(), "ADMIN", Instant.now().plusSeconds(3600));
+
+		MvcResult result = mockMvc.perform(get("/api/auth/me")
+						.queryParam("id", "999999")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andReturn();
+		CurrentUserResponse response = objectMapper.readValue(
+				result.getResponse().getContentAsString(), CurrentUserResponse.class);
+		assertThat(response.id()).isEqualTo(user.getId());
+		assertThat(response.email()).isEqualTo("current-user@example.com");
+		assertThat(response.role()).isEqualTo(UserRole.USER);
+		assertThat(result.getResponse().getContentAsString())
+				.doesNotContain("password", "passwordHash", "secret", "accessToken");
+	}
+
+	@Test
+	void currentUserRejectsRequestsWithoutValidBearerToken() throws Exception {
+		mockMvc.perform(get("/api/auth/me"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer invalid.token.value"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/auth/me")
+						.header("Authorization", "Bearer " + tokenFor(
+								"1", "USER", Instant.now().minusSeconds(1))))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void currentUserRejectsJwtSubjectWithoutPersistedUser() throws Exception {
+		mockMvc.perform(get("/api/auth/me")
+						.header("Authorization", "Bearer " + tokenFor(
+								"999999", "USER", Instant.now().plusSeconds(3600))))
+				.andExpect(status().isUnauthorized())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.doesNotContain("999999", "BadCredentialsException"));
 	}
 
 	@Test
@@ -224,6 +276,20 @@ class AuthControllerTests {
 
 	private User createUser(String email, String password, UserRole role) {
 		return userRepository.saveAndFlush(new User(email, passwordEncoder.encode(password), role));
+	}
+
+	private String tokenFor(String subject, String role, Instant expiresAt) {
+		Instant issuedAt = expiresAt.isBefore(Instant.now())
+				? expiresAt.minusSeconds(3600)
+				: Instant.now().minusSeconds(1);
+		return jwtEncoder.encode(JwtEncoderParameters.from(
+				org.springframework.security.oauth2.jwt.JwsHeader.with(MacAlgorithm.HS256).build(),
+				JwtClaimsSet.builder()
+						.subject(subject)
+						.claim("role", role)
+						.issuedAt(issuedAt)
+						.expiresAt(expiresAt)
+						.build())).getTokenValue();
 	}
 
 	private String assertGenericUnauthorized(String requestBody) throws Exception {
