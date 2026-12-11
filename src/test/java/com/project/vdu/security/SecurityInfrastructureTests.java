@@ -205,7 +205,7 @@ class SecurityInfrastructureTests {
 		String token = jwtService.generateToken(user);
 
 		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isOk());
 	}
 
 	@Test

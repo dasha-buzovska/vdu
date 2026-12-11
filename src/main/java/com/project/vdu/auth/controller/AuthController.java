@@ -2,12 +2,16 @@ package com.project.vdu.auth.controller;
 
 import com.project.vdu.auth.dto.AdminBootstrapRequest;
 import com.project.vdu.auth.dto.AdminBootstrapResponse;
+import com.project.vdu.auth.dto.CurrentUserResponse;
 import com.project.vdu.auth.dto.LoginRequest;
 import com.project.vdu.auth.dto.LoginResponse;
 import com.project.vdu.auth.service.AdminBootstrapService;
 import com.project.vdu.auth.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -31,6 +35,11 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.OK)
 	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
 		return authService.login(request.email(), request.password());
+	}
+
+	@GetMapping("/me")
+	public CurrentUserResponse currentUser(@AuthenticationPrincipal Jwt jwt) {
+		return authService.getCurrentUser(jwt.getSubject());
 	}
 
 	@PostMapping("/bootstrap-admin")
