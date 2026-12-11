@@ -45,6 +45,11 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/bootstrap-admin").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+						.requestMatchers(HttpMethod.GET, "/api/competitions", "/api/competitions/**")
+						.hasAnyRole("USER", "ADMIN")
+						.requestMatchers(HttpMethod.POST, "/api/competitions").hasRole("ADMIN")
+						.requestMatchers(HttpMethod.PUT, "/api/competitions/**").hasRole("ADMIN")
+						.requestMatchers(HttpMethod.DELETE, "/api/competitions/**").hasRole("ADMIN")
 						.anyRequest().authenticated())
 				.build();
 	}
