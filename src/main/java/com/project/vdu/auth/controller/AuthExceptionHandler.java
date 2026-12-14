@@ -1,5 +1,7 @@
 package com.project.vdu.auth.controller;
 
+import com.project.vdu.competition.service.CompetitionNotFoundException;
+import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
 import com.project.vdu.auth.service.AdminAlreadyExistsException;
 import com.project.vdu.auth.service.InvalidBootstrapTokenException;
 import org.springframework.http.HttpStatus;
@@ -30,5 +32,16 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(AdminAlreadyExistsException.class)
 	ProblemDetail handleAdminAlreadyExists() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Administrator already exists");
+	}
+
+	@ExceptionHandler(CompetitionNotFoundException.class)
+	ProblemDetail handleCompetitionNotFound() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Competition not found");
+	}
+
+	@ExceptionHandler(InvalidCompetitionDateRangeException.class)
+	ProblemDetail handleInvalidCompetitionDateRange() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.BAD_REQUEST, "End date must be on or after start date");
 	}
 }
