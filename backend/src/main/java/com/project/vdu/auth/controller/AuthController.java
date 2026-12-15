@@ -5,6 +5,7 @@ import com.project.vdu.auth.dto.AdminBootstrapResponse;
 import com.project.vdu.auth.dto.CurrentUserResponse;
 import com.project.vdu.auth.dto.LoginRequest;
 import com.project.vdu.auth.dto.LoginResponse;
+import com.project.vdu.auth.dto.RegisterRequest;
 import com.project.vdu.auth.service.AdminBootstrapService;
 import com.project.vdu.auth.service.AuthService;
 import jakarta.validation.Valid;
@@ -35,6 +36,12 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.OK)
 	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
 		return authService.login(request.email(), request.password());
+	}
+
+	@PostMapping("/register")
+	@ResponseStatus(HttpStatus.CREATED)
+	public LoginResponse register(@Valid @RequestBody RegisterRequest request) {
+		return authService.register(request.email(), request.password());
 	}
 
 	@GetMapping("/me")

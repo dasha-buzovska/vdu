@@ -3,6 +3,7 @@ package com.project.vdu.auth.controller;
 import com.project.vdu.competition.service.CompetitionNotFoundException;
 import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
 import com.project.vdu.auth.service.AdminAlreadyExistsException;
+import com.project.vdu.auth.service.EmailAlreadyRegisteredException;
 import com.project.vdu.auth.service.InvalidBootstrapTokenException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -32,6 +33,11 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(AdminAlreadyExistsException.class)
 	ProblemDetail handleAdminAlreadyExists() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Administrator already exists");
+	}
+
+	@ExceptionHandler(EmailAlreadyRegisteredException.class)
+	ProblemDetail handleEmailAlreadyRegistered() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Email is already registered");
 	}
 
 	@ExceptionHandler(CompetitionNotFoundException.class)
