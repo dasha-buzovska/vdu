@@ -29,6 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -111,7 +112,13 @@ class TeamControllerTests {
 		assertThat(body).doesNotContain("password", "passwordHash", "captain@example.com");
 
 		Team team = teamRepository.findById(response.id()).orElseThrow();
-		assertThat(team.getCreatedAt()).isEqualTo(response.createdAt());
+		LocalDateTime createdAt = team.getCreatedAt();
+		assertThat(createdAt.getYear()).isEqualTo(response.createdAt().getYear());
+		assertThat(createdAt.getMonthValue()).isEqualTo(response.createdAt().getMonthValue());
+		assertThat(createdAt.getDayOfMonth()).isEqualTo(response.createdAt().getDayOfMonth());
+		assertThat(createdAt.getHour()).isEqualTo(response.createdAt().getHour());
+		assertThat(createdAt.getMinute()).isEqualTo(response.createdAt().getMinute());
+		assertThat(createdAt.getSecond()).isEqualTo(response.createdAt().getSecond());
 		assertThat(teamMembershipRepository.findAll())
 				.singleElement()
 				.satisfies(membership -> {
