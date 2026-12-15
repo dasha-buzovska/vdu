@@ -46,6 +46,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/auth/bootstrap-admin").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+						.requestMatchers(HttpMethod.POST, "/api/competitions/*/teams").hasRole("USER")
 						.requestMatchers(HttpMethod.GET, "/api/competitions", "/api/competitions/**")
 						.hasAnyRole("USER", "ADMIN")
 						.requestMatchers(HttpMethod.POST, "/api/competitions").hasRole("ADMIN")
