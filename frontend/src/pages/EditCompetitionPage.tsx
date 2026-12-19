@@ -111,7 +111,6 @@ export default function EditCompetitionPage() {
   async function handleSubmit(values: { name: string; startDate: string; endDate: string }) {
     const updatedCompetition = await updateCompetition(competitionToEdit.id, {
       ...values,
-      status: competitionToEdit.status,
     })
     navigate(`/competitions/${updatedCompetition.id}`, {
       state: { updatedCompetitionName: updatedCompetition.name },

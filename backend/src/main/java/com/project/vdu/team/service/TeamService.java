@@ -23,12 +23,15 @@ import com.project.vdu.region.dto.RegionResponse;
 import com.project.vdu.user.User;
 import com.project.vdu.user.UserRepository;
 import com.project.vdu.user.UserRole;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class TeamService {
@@ -65,8 +68,12 @@ public class TeamService {
 		Region region = regionRepository.findById(request.regionId())
 				.orElseThrow(RegionNotFoundException::new);
 		User captain = findAuthenticatedUser(userSubject);
+		String name = request.name().trim();
+		if (teamRepository.existsByNameIgnoreCase(name)) {
+			throw new TeamNameAlreadyExistsException();
+		}
 
-		Team team = teamRepository.saveAndFlush(new Team(request.name(), region));
+		Team team = saveTeam(new Team(name, region));
 		teamMembershipRepository.saveAndFlush(
 				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
 		teamCompetitionRepository.saveAndFlush(new TeamCompetition(team, competition));
@@ -87,9 +94,39 @@ public class TeamService {
 		Region region = request.regionId() == null
 				? team.getRegion()
 				: regionRepository.findById(request.regionId()).orElseThrow(RegionNotFoundException::new);
-		team.update(request.name(), region);
-		teamRepository.saveAndFlush(team);
+		String name = request.name().trim();
+		if (!team.getName().equalsIgnoreCase(name)
+				&& teamRepository.existsByNameIgnoreCaseAndIdNot(name, teamId)) {
+			throw new TeamNameAlreadyExistsException();
+		}
+		team.update(name, region);
+		saveTeam(team);
 		return toResponse(team);
+	}
+
+	private Team saveTeam(Team team) {
+		try {
+			return teamRepository.saveAndFlush(team);
+		} catch (DataIntegrityViolationException exception) {
+			if (isTeamNameUniqueViolation(exception)) {
+				throw new TeamNameAlreadyExistsException();
+			}
+			throw exception;
+		}
+	}
+
+	private boolean isTeamNameUniqueViolation(Throwable exception) {
+		Throwable cause = exception;
+		while (cause != null) {
+			if (cause instanceof ConstraintViolationException violation
+					&& violation.getConstraintName() != null
+					&& violation.getConstraintName().toLowerCase(Locale.ROOT)
+							.contains("uk_teams_name_lower")) {
+				return true;
+			}
+			cause = cause.getCause();
+		}
+		return false;
 	}
 
 	@Transactional(readOnly = true)

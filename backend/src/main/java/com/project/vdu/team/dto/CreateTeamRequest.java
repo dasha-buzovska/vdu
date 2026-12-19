@@ -7,4 +7,10 @@ import jakarta.validation.constraints.Size;
 public record CreateTeamRequest(
 		@NotBlank @Size(max = 255) String name,
 		@NotNull Long regionId) {
+
+	public CreateTeamRequest {
+		if (name != null) {
+			name = name.trim();
+		}
+	}
 }

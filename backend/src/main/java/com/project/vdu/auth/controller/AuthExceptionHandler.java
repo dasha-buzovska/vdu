@@ -3,11 +3,13 @@ package com.project.vdu.auth.controller;
 import com.project.vdu.competition.service.CompetitionNotFoundException;
 import com.project.vdu.competition.service.CompetitionNotOpenForTeamsException;
 import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
+import com.project.vdu.competition.service.InvalidCompetitionStatusTransitionException;
 import com.project.vdu.auth.service.AdminAlreadyExistsException;
 import com.project.vdu.auth.service.EmailAlreadyRegisteredException;
 import com.project.vdu.auth.service.InvalidBootstrapTokenException;
 import com.project.vdu.region.service.RegionNotFoundException;
 import com.project.vdu.team.service.TeamAccessDeniedException;
+import com.project.vdu.team.service.TeamNameAlreadyExistsException;
 import com.project.vdu.team.service.TeamNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -55,6 +57,12 @@ public class AuthExceptionHandler {
 				HttpStatus.BAD_REQUEST, "End date must be on or after start date");
 	}
 
+	@ExceptionHandler(InvalidCompetitionStatusTransitionException.class)
+	ProblemDetail handleInvalidCompetitionStatusTransition() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "A published competition cannot be published again or returned to draft");
+	}
+
 	@ExceptionHandler(CompetitionNotOpenForTeamsException.class)
 	ProblemDetail handleCompetitionNotOpenForTeams() {
 		return ProblemDetail.forStatusAndDetail(
@@ -69,6 +77,11 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(TeamNotFoundException.class)
 	ProblemDetail handleTeamNotFound() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Team not found");
+	}
+
+	@ExceptionHandler(TeamNameAlreadyExistsException.class)
+	ProblemDetail handleTeamNameAlreadyExists() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Team name is already taken");
 	}
 
 	@ExceptionHandler(TeamAccessDeniedException.class)

@@ -13,6 +13,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
 @Table(name = "teams")
@@ -25,6 +26,9 @@ public class Team {
 	@Column(nullable = false)
 	private String name;
 
+	@Column(name = "name_normalized", nullable = false)
+	private String normalizedName;
+
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "region_id")
 	private Region region;
@@ -36,17 +40,22 @@ public class Team {
 	}
 
 	public Team(String name) {
-		this.name = name;
+		setName(name);
 	}
 
 	public Team(String name, Region region) {
-		this.name = name;
+		setName(name);
 		this.region = region;
 	}
 
 	public void update(String name, Region region) {
-		this.name = name;
+		setName(name);
 		this.region = region;
+	}
+
+	private void setName(String name) {
+		this.name = name.trim();
+		this.normalizedName = this.name.toLowerCase(Locale.ROOT);
 	}
 
 	@PrePersist

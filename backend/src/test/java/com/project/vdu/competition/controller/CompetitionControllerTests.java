@@ -84,6 +84,8 @@ class CompetitionControllerTests {
 		assertThat(response.startDate()).isEqualTo(LocalDate.of(2027, 4, 10));
 		assertThat(response.endDate()).isEqualTo(LocalDate.of(2027, 4, 12));
 		assertThat(response.status()).isEqualTo(CompetitionStatus.DRAFT);
+		assertThat(competitionRepository.findById(response.id()).orElseThrow().getStatus())
+				.isEqualTo(CompetitionStatus.DRAFT);
 		assertThat(result.getResponse().getHeader("Location"))
 				.endsWith("/api/competitions/" + response.id());
 	}
@@ -137,6 +139,36 @@ class CompetitionControllerTests {
 		assertThat(updated.startDate()).isEqualTo(LocalDate.of(2027, 8, 1));
 		assertThat(updated.endDate()).isEqualTo(LocalDate.of(2027, 8, 5));
 		assertThat(updated.status()).isEqualTo(CompetitionStatus.PUBLISHED);
+		assertThat(competitionRepository.findById(competition.getId()).orElseThrow().getStatus())
+				.isEqualTo(CompetitionStatus.PUBLISHED);
+
+		mockMvc.perform(put("/api/competitions/{id}", competition.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Published Event","startDate":"2027-08-01","endDate":"2027-08-05","status":"PUBLISHED"}
+								"""))
+				.andExpect(status().isConflict());
+
+		mockMvc.perform(put("/api/competitions/{id}", competition.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Edited Published Event","startDate":"2027-08-01","endDate":"2027-08-05"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"status\":\"PUBLISHED\"", "\"name\":\"Edited Published Event\""));
+
+		mockMvc.perform(put("/api/competitions/{id}", competition.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Unpublish Attempt","startDate":"2027-08-01","endDate":"2027-08-05","status":"DRAFT"}
+								"""))
+				.andExpect(status().isConflict());
+		assertThat(competitionRepository.findById(competition.getId()).orElseThrow().getStatus())
+				.isEqualTo(CompetitionStatus.PUBLISHED);
 
 		mockMvc.perform(delete("/api/competitions/{id}", competition.getId())
 						.header("Authorization", "Bearer " + token))
@@ -171,7 +203,7 @@ class CompetitionControllerTests {
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"Forbidden","startDate":"2027-09-01","endDate":"2027-09-02","status":"DRAFT"}
+								{"name":"Forbidden","startDate":"2027-09-01","endDate":"2027-09-02","status":"PUBLISHED"}
 								"""))
 				.andExpect(status().isForbidden());
 		mockMvc.perform(delete("/api/competitions/{id}", competition.getId())

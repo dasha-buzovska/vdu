@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, ApiNetworkError } from '../api/apiError'
 import { useAuth } from '../auth/AuthContext'
 
@@ -10,9 +10,20 @@ function getErrorMessage(error: unknown): string {
   return 'Не вдалося увійти. Спробуйте ще раз.'
 }
 
+function getReturnTo(state: unknown): string {
+  if (typeof state !== 'object' || state === null || !('from' in state)) return '/'
+  const from = state.from
+  if (typeof from !== 'object' || from === null || !('pathname' in from)) return '/'
+  const { pathname, search, hash } = from as { pathname?: unknown; search?: unknown; hash?: unknown }
+  if (typeof pathname !== 'string' || !pathname.startsWith('/') || pathname.startsWith('//')) return '/'
+  return `${pathname}${typeof search === 'string' ? search : ''}${typeof hash === 'string' ? hash : ''}`
+}
+
 export default function LoginPage() {
   const { isAuthenticated, isLoading, login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnTo = getReturnTo(location.state)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -23,7 +34,7 @@ export default function LoginPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/" replace />
+    return <Navigate to={returnTo} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -33,7 +44,7 @@ export default function LoginPage() {
 
     try {
       await login({ email, password })
-      navigate('/', { replace: true })
+      navigate(returnTo, { replace: true })
     } catch (error) {
       setErrorMessage(getErrorMessage(error))
     } finally {
