@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 export default function HomePage() {
   return (
     <section className="welcome" aria-labelledby="welcome-title">
@@ -7,6 +9,9 @@ export default function HomePage() {
         Вітаємо! Відкривайте для себе птахів України та долучайтеся до спільних
         спостережень.
       </p>
+      <Link className="primary-link" to="/competitions">
+        Переглянути змагання
+      </Link>
     </section>
   )
 }

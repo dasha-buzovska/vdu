@@ -1,5 +1,9 @@
-import { Link, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
+import CompetitionDetailsPage from './pages/CompetitionDetailsPage'
+import CompetitionsPage from './pages/CompetitionsPage'
+import CreateCompetitionPage from './pages/CreateCompetitionPage'
+import EditCompetitionPage from './pages/EditCompetitionPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -17,10 +21,22 @@ function AppLayout() {
   return (
     <div className="app-shell">
       <header className="site-header">
-        <Link className="brand" to="/">
-          VDU
-        </Link>
-        <span className="site-header__title">Великий день України</span>
+        <div className="site-header__brand">
+          <Link className="brand" to="/">
+            VDU
+          </Link>
+          <span className="site-header__title">Великий день України</span>
+        </div>
+        <nav className="site-navigation" aria-label="Основна навігація">
+          <NavLink
+            to="/competitions"
+            className={({ isActive }) =>
+              isActive ? 'site-navigation__link site-navigation__link--active' : 'site-navigation__link'
+            }
+          >
+            Змагання
+          </NavLink>
+        </nav>
         <nav className="site-nav" aria-label="Основна навігація">
           {isLoading ? (
             <span role="status">Перевіряємо сесію…</span>
@@ -54,6 +70,10 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="competitions" element={<CompetitionsPage />} />
+        <Route path="competitions/new" element={<CreateCompetitionPage />} />
+        <Route path="competitions/:id/edit" element={<EditCompetitionPage />} />
+        <Route path="competitions/:id" element={<CompetitionDetailsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
