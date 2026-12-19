@@ -30,6 +30,7 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -204,8 +205,42 @@ class SecurityInfrastructureTests {
 				"bearer@example.com", "password-hash", UserRole.USER));
 		String token = jwtService.generateToken(user);
 
-		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
-				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/auth/me")
+						.header("Authorization", "Bearer " + token)
+						.header("Origin", "http://localhost:5173"))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse()
+						.getHeader("Access-Control-Allow-Origin")).isEqualTo("http://localhost:5173"));
+	}
+
+	@Test
+	void preflightAllowsConfiguredOriginMethodsAndRequestHeaders() throws Exception {
+		mockMvc.perform(options("/api/auth/me")
+						.header("Origin", "http://localhost:5173")
+						.header("Access-Control-Request-Method", "GET")
+						.header("Access-Control-Request-Headers", "Authorization,Content-Type,Accept"))
+				.andExpect(status().isOk())
+				.andExpect(result -> {
+					assertThat(result.getResponse().getHeader("Access-Control-Allow-Origin"))
+							.isEqualTo("http://localhost:5173");
+					assertThat(result.getResponse().getHeader("Access-Control-Allow-Methods"))
+							.contains("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+					assertThat(result.getResponse().getHeader("Access-Control-Allow-Headers"))
+							.containsIgnoringCase("Authorization")
+							.containsIgnoringCase("Content-Type")
+							.containsIgnoringCase("Accept");
+				});
+	}
+
+	@Test
+	void preflightDoesNotAllowUnconfiguredOrigin() throws Exception {
+		mockMvc.perform(options("/api/auth/me")
+						.header("Origin", "http://untrusted.example")
+						.header("Access-Control-Request-Method", "GET")
+						.header("Access-Control-Request-Headers", "Authorization"))
+				.andExpect(status().isForbidden())
+				.andExpect(result -> assertThat(result.getResponse()
+						.getHeader("Access-Control-Allow-Origin")).isNull());
 	}
 
 	@Test
