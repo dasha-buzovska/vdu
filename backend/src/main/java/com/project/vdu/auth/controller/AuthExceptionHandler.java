@@ -1,10 +1,14 @@
 package com.project.vdu.auth.controller;
 
 import com.project.vdu.competition.service.CompetitionNotFoundException;
+import com.project.vdu.competition.service.CompetitionNotOpenForTeamsException;
 import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
 import com.project.vdu.auth.service.AdminAlreadyExistsException;
 import com.project.vdu.auth.service.EmailAlreadyRegisteredException;
 import com.project.vdu.auth.service.InvalidBootstrapTokenException;
+import com.project.vdu.region.service.RegionNotFoundException;
+import com.project.vdu.team.service.TeamAccessDeniedException;
+import com.project.vdu.team.service.TeamNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.AuthenticationException;
@@ -49,5 +53,27 @@ public class AuthExceptionHandler {
 	ProblemDetail handleInvalidCompetitionDateRange() {
 		return ProblemDetail.forStatusAndDetail(
 				HttpStatus.BAD_REQUEST, "End date must be on or after start date");
+	}
+
+	@ExceptionHandler(CompetitionNotOpenForTeamsException.class)
+	ProblemDetail handleCompetitionNotOpenForTeams() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "Competition is not published and does not accept teams");
+	}
+
+	@ExceptionHandler(RegionNotFoundException.class)
+	ProblemDetail handleRegionNotFound() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Region not found");
+	}
+
+	@ExceptionHandler(TeamNotFoundException.class)
+	ProblemDetail handleTeamNotFound() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Team not found");
+	}
+
+	@ExceptionHandler(TeamAccessDeniedException.class)
+	ProblemDetail handleTeamAccessDenied() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.FORBIDDEN, "Only the team captain or an administrator can edit this team");
 	}
 }

@@ -2,9 +2,14 @@ package com.project.vdu.team.controller;
 
 import com.project.vdu.competition.Competition;
 import com.project.vdu.competition.CompetitionRepository;
+import com.project.vdu.competition.CompetitionStatus;
+import com.project.vdu.region.Region;
+import com.project.vdu.region.RegionRepository;
+import com.project.vdu.region.dto.RegionResponse;
 import com.project.vdu.team.Team;
 import com.project.vdu.team.TeamCompetition;
 import com.project.vdu.team.TeamCompetitionRepository;
+import com.project.vdu.team.TeamMembership;
 import com.project.vdu.team.TeamMembershipRepository;
 import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.TeamRepository;
@@ -35,7 +40,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -59,6 +66,9 @@ class TeamControllerTests {
 
 	@Autowired
 	private CompetitionRepository competitionRepository;
+
+	@Autowired
+	private RegionRepository regionRepository;
 
 	@Autowired
 	private UserRepository userRepository;
@@ -91,13 +101,14 @@ class TeamControllerTests {
 	void userCreatesTeamAndBecomesCaptainForSelectedCompetition() throws Exception {
 		User user = createUser(UserRole.USER, "captain@example.com");
 		Competition competition = createCompetition("Birding Day");
+		Region region = regionRepository.findById(1L).orElseThrow();
 
 		MvcResult result = mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
 						.header("Authorization", "Bearer " + jwtService.generateToken(user))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"Соколи","captainId":999,"role":"ADMIN","competitionId":999}
-								"""))
+								{"name":"Соколи","regionId":%d,"captainId":999,"role":"ADMIN","competitionId":999}
+								""".formatted(region.getId())))
 				.andExpect(status().isCreated())
 				.andReturn();
 
@@ -109,6 +120,10 @@ class TeamControllerTests {
 		assertThat(response.competitionId()).isEqualTo(competition.getId());
 		assertThat(response.captainUserId()).isEqualTo(user.getId());
 		assertThat(response.captainRole()).isEqualTo(TeamMembershipRole.CAPTAIN);
+		assertThat(response.region().id()).isEqualTo(region.getId());
+		assertThat(response.region().name()).isEqualTo(region.getName());
+		assertThat(response.competitions()).singleElement()
+				.satisfies(association -> assertThat(association.id()).isEqualTo(competition.getId()));
 		assertThat(body).doesNotContain("password", "passwordHash", "captain@example.com");
 
 		Team team = teamRepository.findById(response.id()).orElseThrow();
@@ -135,31 +150,57 @@ class TeamControllerTests {
 	}
 
 	@Test
-	void endpointRequiresUserRoleAndRejectsUnauthenticatedOrAdmin() throws Exception {
+	void regionsEndpointReturnsAllTwentyFiveInUkrainianAlphabeticalOrder() throws Exception {
+		User user = createUser(UserRole.USER, "regions@example.com");
+		MvcResult result = mockMvc.perform(get("/api/regions")
+						.header("Authorization", "Bearer " + jwtService.generateToken(user)))
+				.andExpect(status().isOk())
+				.andReturn();
+		RegionResponse[] regions = objectMapper.readValue(
+				result.getResponse().getContentAsString(), RegionResponse[].class);
+
+		assertThat(regions).hasSize(25);
+		assertThat(regions).allSatisfy(region -> {
+			assertThat(region.id()).isNotNull();
+			assertThat(region.name()).isNotBlank();
+		});
+		assertThat(regions).extracting(RegionResponse::name).containsExactly(
+				"АР Крим", "Вінницька область", "Волинська область", "Дніпропетровська область", "Донецька область",
+				"Житомирська область", "Закарпатська область", "Запорізька область", "Івано-Франківська область",
+				"Київська область", "Кіровоградська область", "Луганська область", "Львівська область", "Миколаївська область",
+				"Одеська область", "Полтавська область", "Рівненська область", "Сумська область", "Тернопільська область",
+				"Харківська область", "Херсонська область", "Хмельницька область", "Черкаська область", "Чернівецька область",
+				"Чернігівська область");
+		mockMvc.perform(get("/api/regions")).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void endpointRequiresAuthenticationAndAllowsUserOrAdmin() throws Exception {
 		Competition competition = createCompetition("Birding Day");
 		User user = createUser(UserRole.USER, "member@example.com");
 		User admin = createUser(UserRole.ADMIN, "admin@example.com");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
 
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"No token"}
+								{"name":"No token","regionId":1}
 								"""))
 				.andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
 						.header("Authorization", "Bearer " + jwtService.generateToken(admin))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"Admin team"}
-								"""))
-				.andExpect(status().isForbidden());
+								{"name":"Admin team","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isCreated());
 
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
 						.header("Authorization", "Bearer " + jwtService.generateToken(user))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"User team"}
-								"""))
+								{"name":"User team","regionId":%d}
+								""".formatted(regionId)))
 				.andExpect(status().isCreated());
 	}
 
@@ -168,25 +209,130 @@ class TeamControllerTests {
 		User user = createUser(UserRole.USER, "member@example.com");
 		Competition competition = createCompetition("Birding Day");
 		String token = jwtService.generateToken(user);
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
 
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"  "}
+								{"name":"  ","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"No region"}
 								"""))
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", 999999L)
 						.header("Authorization", "Bearer " + token)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
-								{"name":"No competition"}
+								{"name":"No competition","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Invalid region","regionId":999999}
 								"""))
 				.andExpect(status().isNotFound());
 
 		assertThat(teamRepository.count()).isZero();
 		assertThat(teamMembershipRepository.count()).isZero();
 		assertThat(teamCompetitionRepository.count()).isZero();
+	}
+
+	@Test
+	void draftCompetitionDoesNotAcceptTeamCreation() throws Exception {
+		User user = createUser(UserRole.USER, "member@example.com");
+		Competition draft = createDraftCompetition("Draft competition");
+
+		mockMvc.perform(post("/api/competitions/{competitionId}/teams", draft.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(user))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Not accepted","regionId":1}
+								"""))
+				.andExpect(status().isConflict());
+		assertThat(teamRepository.count()).isZero();
+	}
+
+	@Test
+	void captainAndAdminCanEditButOtherUsersCannotAndRegionIsValidated() throws Exception {
+		User captain = createUser(UserRole.USER, "captain@example.com");
+		User otherUser = createUser(UserRole.USER, "other@example.com");
+		User admin = createUser(UserRole.ADMIN, "admin@example.com");
+		Competition competition = createCompetition("Birding Day");
+		Long originalRegionId = regionRepository.findById(1L).orElseThrow().getId();
+		Long newRegionId = regionRepository.findById(2L).orElseThrow().getId();
+		Long teamId = createTeam(captain, competition, originalRegionId, "Original");
+
+		mockMvc.perform(put("/api/teams/{teamId}", teamId)
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Captain update","regionId":%d}
+								""".formatted(newRegionId)))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"name\":\"Captain update\"", "\"region\":{\"id\":" + newRegionId)
+						.contains("\"competitionId\":" + competition.getId()));
+
+		mockMvc.perform(put("/api/teams/{teamId}", teamId)
+						.header("Authorization", "Bearer " + jwtService.generateToken(otherUser))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Unauthorized update"}
+								"""))
+				.andExpect(status().isForbidden());
+
+		mockMvc.perform(put("/api/teams/{teamId}", teamId)
+						.header("Authorization", "Bearer " + jwtService.generateToken(admin))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Admin update"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"name\":\"Admin update\"", "\"region\":{\"id\":" + newRegionId));
+
+		mockMvc.perform(put("/api/teams/{teamId}", teamId)
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Invalid region","regionId":999999}
+								"""))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void teamDetailsIncludeRegionCompetitionsAndExcludeSensitiveUserData() throws Exception {
+		User captain = createUser(UserRole.USER, "secret@example.com");
+		Competition firstCompetition = createCompetition("First");
+		Competition secondCompetition = createCompetition("Second");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		Long teamId = createTeam(captain, firstCompetition, regionId, "Details team");
+		teamCompetitionRepository.saveAndFlush(new TeamCompetition(
+				teamRepository.findById(teamId).orElseThrow(), secondCompetition));
+		String token = jwtService.generateToken(captain);
+
+		mockMvc.perform(get("/api/teams/{teamId}", teamId)
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isOk())
+				.andExpect(result -> {
+					String body = result.getResponse().getContentAsString();
+					assertThat(body).contains("\"name\":\"Details team\"", "\"region\":{\"id\":" + regionId)
+							.contains("\"name\":\"First\"", "\"name\":\"Second\"")
+							.doesNotContain("password", "passwordHash", "secret@example.com");
+				});
+		mockMvc.perform(get("/api/teams/{teamId}", 999999L)
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/teams/{teamId}", teamId))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -210,16 +356,44 @@ class TeamControllerTests {
 	void failureCreatingParticipationRollsBackTeamAndCaptainMembership() {
 		User user = createUser(UserRole.USER, "captain@example.com");
 		Competition competition = createCompetition("Birding Day");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
 		doThrow(new IllegalStateException("simulated participation persistence failure"))
 				.when(teamCompetitionRepository)
 				.saveAndFlush(any(TeamCompetition.class));
 
-		assertThatThrownBy(() -> teamService.create(competition.getId(), "Atomic Team", user.getId().toString()))
+		assertThatThrownBy(() -> teamService.create(
+				competition.getId(),
+				new com.project.vdu.team.dto.CreateTeamRequest("Atomic Team", regionId),
+				user.getId().toString()))
 				.isInstanceOf(InvalidDataAccessApiUsageException.class);
 
 		assertThat(teamRepository.count()).isZero();
 		assertThat(teamMembershipRepository.count()).isZero();
 		assertThat(teamCompetitionRepository.count()).isZero();
+	}
+
+	@Test
+	void membershipDatabaseConstraintRejectsDuplicateTeamUserMembership() {
+		User captain = createUser(UserRole.USER, "captain@example.com");
+		Team team = teamRepository.saveAndFlush(new Team("Unique membership"));
+		teamMembershipRepository.saveAndFlush(new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
+		teamMembershipRepository.flush();
+
+		assertThatThrownBy(() -> teamMembershipRepository.saveAndFlush(
+				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN)))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	private Long createTeam(User captain, Competition competition, Long regionId, String name) throws Exception {
+		MvcResult result = mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"%s","regionId":%d}
+								""".formatted(name, regionId)))
+				.andExpect(status().isCreated())
+				.andReturn();
+		return objectMapper.readValue(result.getResponse().getContentAsString(), TeamResponse.class).id();
 	}
 
 	private User createUser(UserRole role, String email) {
@@ -228,6 +402,13 @@ class TeamControllerTests {
 	}
 
 	private Competition createCompetition(String name) {
+		Competition competition = new Competition(name, LocalDate.of(2027, 5, 1), LocalDate.of(2027, 5, 3));
+		competition.update(name, LocalDate.of(2027, 5, 1), LocalDate.of(2027, 5, 3),
+				CompetitionStatus.PUBLISHED);
+		return competitionRepository.saveAndFlush(competition);
+	}
+
+	private Competition createDraftCompetition(String name) {
 		return competitionRepository.saveAndFlush(new Competition(
 				name, LocalDate.of(2027, 5, 1), LocalDate.of(2027, 5, 3)));
 	}
