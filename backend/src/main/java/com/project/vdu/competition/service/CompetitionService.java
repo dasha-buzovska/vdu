@@ -2,6 +2,7 @@ package com.project.vdu.competition.service;
 
 import com.project.vdu.competition.Competition;
 import com.project.vdu.competition.CompetitionRepository;
+import com.project.vdu.competition.CompetitionStatus;
 import com.project.vdu.competition.dto.CompetitionResponse;
 import com.project.vdu.competition.dto.CreateCompetitionRequest;
 import com.project.vdu.competition.dto.UpdateCompetitionRequest;
@@ -44,7 +45,11 @@ public class CompetitionService {
 	public CompetitionResponse update(Long id, UpdateCompetitionRequest request) {
 		validateDateRange(request.startDate(), request.endDate());
 		Competition competition = getCompetition(id);
-		competition.update(request.name(), request.startDate(), request.endDate(), request.status());
+		if (competition.getStatus() == CompetitionStatus.PUBLISHED && request.status() != null) {
+			throw new InvalidCompetitionStatusTransitionException();
+		}
+		CompetitionStatus status = request.status() == null ? competition.getStatus() : request.status();
+		competition.update(request.name(), request.startDate(), request.endDate(), status);
 		return toResponse(competition);
 	}
 

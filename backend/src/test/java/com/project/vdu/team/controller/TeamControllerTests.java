@@ -39,6 +39,8 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,7 +60,7 @@ class TeamControllerTests {
 	@Autowired
 	private MockMvc mockMvc;
 
-	@Autowired
+	@MockitoSpyBean
 	private TeamRepository teamRepository;
 
 	@Autowired
@@ -205,6 +207,66 @@ class TeamControllerTests {
 	}
 
 	@Test
+	void teamNamesAreTrimmedAndUniqueRegardlessOfCaseOrCompetition() throws Exception {
+		User firstCaptain = createUser(UserRole.USER, "first-captain@example.com");
+		User secondCaptain = createUser(UserRole.USER, "second-captain@example.com");
+		Competition firstCompetition = createCompetition("First competition");
+		Competition secondCompetition = createCompetition("Second competition");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		String firstCaptainToken = jwtService.generateToken(firstCaptain);
+		String secondCaptainToken = jwtService.generateToken(secondCaptain);
+
+		MvcResult created = mockMvc.perform(post(
+						"/api/competitions/{competitionId}/teams", firstCompetition.getId())
+						.header("Authorization", "Bearer " + firstCaptainToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"  Bird Watchers  ","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isCreated())
+				.andReturn();
+		TeamResponse response = objectMapper.readValue(
+				created.getResponse().getContentAsString(), TeamResponse.class);
+		assertThat(response.name()).isEqualTo("Bird Watchers");
+		assertThat(teamRepository.findById(response.id()).orElseThrow().getName())
+				.isEqualTo("Bird Watchers");
+
+		for (String duplicateName : new String[] {"bird watchers", "BIRD WATCHERS", "  bird watchers  "}) {
+			mockMvc.perform(post("/api/competitions/{competitionId}/teams", secondCompetition.getId())
+							.header("Authorization", "Bearer " + secondCaptainToken)
+							.contentType(MediaType.APPLICATION_JSON)
+							.content("""
+									{"name":"%s","regionId":%d}
+									""".formatted(duplicateName, regionId)))
+					.andExpect(status().isConflict())
+					.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+							.contains("Team name is already taken"));
+		}
+
+		assertThat(teamRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void databaseUniqueConstraintIsReturnedAsTeamNameConflictWhenPrecheckMisses() throws Exception {
+		User captain = createUser(UserRole.USER, "race-captain@example.com");
+		Competition competition = createCompetition("Birding Day");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		createTeam(captain, competition, regionId, "Race Team");
+		doReturn(false).when(teamRepository).existsByNameIgnoreCase(anyString());
+
+		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"race team","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isConflict())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("Team name is already taken"));
+		assertThat(teamRepository.count()).isEqualTo(1);
+	}
+
+	@Test
 	void blankNameIsRejectedAndMissingCompetitionReturnsNotFound() throws Exception {
 		User user = createUser(UserRole.USER, "member@example.com");
 		Competition competition = createCompetition("Birding Day");
@@ -309,6 +371,49 @@ class TeamControllerTests {
 	}
 
 	@Test
+	void teamCanKeepItsNameOrChangeToUniqueNameButNotUseAnotherTeamsName() throws Exception {
+		User firstCaptain = createUser(UserRole.USER, "first-captain@example.com");
+		User secondCaptain = createUser(UserRole.USER, "second-captain@example.com");
+		Competition competition = createCompetition("Birding Day");
+		Long firstRegionId = regionRepository.findById(1L).orElseThrow().getId();
+		Long secondRegionId = regionRepository.findById(2L).orElseThrow().getId();
+		Long firstTeamId = createTeam(firstCaptain, competition, firstRegionId, "First Team");
+		createTeam(secondCaptain, competition, secondRegionId, "Other Team");
+		String token = jwtService.generateToken(firstCaptain);
+
+		mockMvc.perform(put("/api/teams/{teamId}", firstTeamId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"  FIRST TEAM  ","regionId":%d}
+								""".formatted(secondRegionId)))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"name\":\"FIRST TEAM\"", "\"region\":{\"id\":" + secondRegionId));
+
+		mockMvc.perform(put("/api/teams/{teamId}", firstTeamId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":" other team "}
+								"""))
+				.andExpect(status().isConflict())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("Team name is already taken"));
+
+		mockMvc.perform(put("/api/teams/{teamId}", firstTeamId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"  Unique Team  "}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"name\":\"Unique Team\""));
+		assertThat(teamRepository.findById(firstTeamId).orElseThrow().getName()).isEqualTo("Unique Team");
+	}
+
+	@Test
 	void teamDetailsIncludeRegionCompetitionsAndExcludeSensitiveUserData() throws Exception {
 		User captain = createUser(UserRole.USER, "secret@example.com");
 		Competition firstCompetition = createCompetition("First");
@@ -381,6 +486,15 @@ class TeamControllerTests {
 
 		assertThatThrownBy(() -> teamMembershipRepository.saveAndFlush(
 				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN)))
+				.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void databaseConstraintRejectsCaseInsensitiveTeamNameDuplicates() {
+		Team first = teamRepository.saveAndFlush(new Team("  Database Team  "));
+		assertThat(first.getName()).isEqualTo("Database Team");
+
+		assertThatThrownBy(() -> teamRepository.saveAndFlush(new Team("DATABASE TEAM")))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 

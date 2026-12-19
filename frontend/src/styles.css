@@ -105,6 +105,8 @@ a {
 
 .site-navigation {
   display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
   justify-self: center;
   grid-column: 2;
 }
@@ -432,6 +434,139 @@ h1 {
   margin-top: 2rem;
 }
 
+.competition-publish {
+  margin-top: 2rem;
+}
+
+.competition-publish__button {
+  margin-top: 0;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.competition-publish__button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.competition-team-link {
+  margin-left: 0.75rem;
+}
+
+.rules-page,
+.team-form-page {
+  width: min(100%, 56rem);
+}
+
+.rules-page h1,
+.team-form-page h1 {
+  margin-bottom: 1.5rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+.rules-document {
+  margin-top: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #dfe7dc;
+  border-radius: 1rem;
+  background: #fff;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.rules-document > :first-child {
+  margin-top: 0;
+}
+
+.rules-document h1,
+.rules-document h2,
+.rules-document h3,
+.rules-document h4 {
+  margin: 2rem 0 0.75rem;
+  color: #214f32;
+  line-height: 1.3;
+}
+
+.rules-document h1 {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.rules-document h2 {
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+}
+
+.rules-document p,
+.rules-document ul,
+.rules-document ol {
+  margin: 0.9rem 0;
+}
+
+.rules-document li + li {
+  margin-top: 0.4rem;
+}
+
+.rules-document a {
+  color: #28613d;
+  overflow-wrap: anywhere;
+}
+
+.team-form-page__intro {
+  margin: 0 0 1.5rem;
+  color: #526357;
+  line-height: 1.6;
+}
+
+.team-form {
+  width: min(100%, 36rem);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #dfe7dc;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.team-form select {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #b9c9b9;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.team-form input[aria-invalid='true'],
+.team-form select[aria-invalid='true'] {
+  border-color: #a22626;
+}
+
+.team-form__consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-top: 1rem;
+  line-height: 1.55;
+}
+
+.team-form__consent input {
+  width: 1.1rem;
+  min-height: 1.1rem;
+  flex: 0 0 auto;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  accent-color: #28613d;
+  cursor: pointer;
+}
+
+.team-form__consent a {
+  color: #28613d;
+  font-weight: 700;
+}
+
 .success-message {
   margin: 0 0 1.5rem;
   padding: 1rem 1.25rem;
@@ -477,5 +612,9 @@ h1 {
   .site-navigation {
     grid-column: 1;
     grid-row: 2;
+  }
+
+  .competition-team-link {
+    margin-left: 0;
   }
 }

@@ -9,7 +9,7 @@ export type Competition = {
 }
 
 export type CreateCompetitionRequest = Pick<Competition, 'name' | 'startDate' | 'endDate'>
-export type UpdateCompetitionRequest = CreateCompetitionRequest & Pick<Competition, 'status'>
+export type UpdateCompetitionRequest = CreateCompetitionRequest & Partial<Pick<Competition, 'status'>>
 
 export function getCompetitions(): Promise<Competition[]> {
   return apiClient.get<Competition[]>('/competitions', { authenticated: true })

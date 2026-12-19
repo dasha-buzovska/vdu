@@ -3,11 +3,13 @@ import { useAuth } from './auth/AuthContext'
 import CompetitionDetailsPage from './pages/CompetitionDetailsPage'
 import CompetitionsPage from './pages/CompetitionsPage'
 import CreateCompetitionPage from './pages/CreateCompetitionPage'
+import CreateTeamPage from './pages/CreateTeamPage'
 import EditCompetitionPage from './pages/EditCompetitionPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
+import RulesPage from './pages/RulesPage'
 
 function AppLayout() {
   const { currentUser, isAuthenticated, isLoading, logout } = useAuth()
@@ -35,6 +37,14 @@ function AppLayout() {
             }
           >
             Змагання
+          </NavLink>
+          <NavLink
+            to="/rules"
+            className={({ isActive }) =>
+              isActive ? 'site-navigation__link site-navigation__link--active' : 'site-navigation__link'
+            }
+          >
+            Правила
           </NavLink>
         </nav>
         <nav className="site-nav" aria-label="Основна навігація">
@@ -70,8 +80,10 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="rules" element={<RulesPage />} />
         <Route path="competitions" element={<CompetitionsPage />} />
         <Route path="competitions/new" element={<CreateCompetitionPage />} />
+        <Route path="competitions/:id/teams/new" element={<CreateTeamPage />} />
         <Route path="competitions/:id/edit" element={<EditCompetitionPage />} />
         <Route path="competitions/:id" element={<CompetitionDetailsPage />} />
         <Route path="*" element={<NotFoundPage />} />

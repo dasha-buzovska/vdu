@@ -11,4 +11,8 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
 	@EntityGraph(attributePaths = "region")
 	Optional<Team> findWithRegionById(Long id);
+
+	boolean existsByNameIgnoreCase(String name);
+
+	boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

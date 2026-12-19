@@ -11,5 +11,5 @@ public record UpdateCompetitionRequest(
 		@NotBlank @Size(max = 255) String name,
 		@NotNull LocalDate startDate,
 		@NotNull LocalDate endDate,
-		@NotNull CompetitionStatus status) {
+		CompetitionStatus status) {
 }
