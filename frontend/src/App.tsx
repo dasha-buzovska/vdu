@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import BirdCatalogPage from './pages/BirdCatalogPage'
+import BirdRarityPage from './pages/BirdRarityPage'
 import CompetitionDetailsPage from './pages/CompetitionDetailsPage'
 import CompetitionsPage from './pages/CompetitionsPage'
 import CreateCompetitionPage from './pages/CreateCompetitionPage'
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="register" element={<RegisterPage />} />
         <Route path="rules" element={<RulesPage />} />
         <Route path="admin/birds" element={<BirdCatalogPage />} />
+        <Route path="admin/birds/:birdId/rarity" element={<BirdRarityPage />} />
         <Route path="competitions" element={<CompetitionsPage />} />
         <Route path="competitions/new" element={<CreateCompetitionPage />} />
         <Route path="competitions/:id/teams/new" element={<CreateTeamPage />} />

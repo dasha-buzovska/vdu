@@ -3,6 +3,9 @@ package com.project.vdu.auth.controller;
 import com.project.vdu.bird.service.BirdNameAlreadyExistsException;
 import com.project.vdu.bird.service.BirdNotFoundException;
 import com.project.vdu.bird.service.BirdReferencedException;
+import com.project.vdu.bird.rarity.service.BirdRarityAlreadyExistsException;
+import com.project.vdu.bird.rarity.service.BirdRarityNotFoundException;
+import com.project.vdu.bird.rarity.service.InvalidBirdRarityException;
 import com.project.vdu.competition.service.CompetitionNotFoundException;
 import com.project.vdu.competition.service.CompetitionNotOpenForTeamsException;
 import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
@@ -108,5 +111,22 @@ public class AuthExceptionHandler {
 	ProblemDetail handleBirdReferenced() {
 		return ProblemDetail.forStatusAndDetail(
 				HttpStatus.CONFLICT, "This bird cannot be deleted because it is referenced by other records");
+	}
+
+	@ExceptionHandler(BirdRarityNotFoundException.class)
+	ProblemDetail handleBirdRarityNotFound() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Bird rarity record not found");
+	}
+
+	@ExceptionHandler(BirdRarityAlreadyExistsException.class)
+	ProblemDetail handleBirdRarityAlreadyExists() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "A matching rarity record already exists for this bird");
+	}
+
+	@ExceptionHandler(InvalidBirdRarityException.class)
+	ProblemDetail handleInvalidBirdRarity() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.BAD_REQUEST, "RARE must not have a region or season; UNCOMMON requires both");
 	}
 }

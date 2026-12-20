@@ -4,9 +4,10 @@ import { ApiError, ApiNetworkError } from '../api/apiError'
 import {
   createBird,
   deleteBird,
-  getBirds,
+  getBirdCatalog,
   updateBird,
   type Bird,
+  type BirdRarityStatus,
   type BirdRequest,
 } from '../api/birdsApi'
 import { useAuth } from '../auth/AuthContext'
@@ -69,7 +70,7 @@ function getDeleteErrorMessage(error: unknown): string {
 
 export default function BirdCatalogPage() {
   const { currentUser, isLoading: isAuthLoading } = useAuth()
-  const [birds, setBirds] = useState<Bird[]>([])
+  const [birds, setBirds] = useState<(Bird & { rarityStatus: BirdRarityStatus })[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -94,7 +95,7 @@ export default function BirdCatalogPage() {
     setIsLoading(true)
     setLoadError(null)
     const timeoutId = window.setTimeout(() => {
-      getBirds(search)
+      getBirdCatalog(search)
         .then((result) => {
           if (currentRequestId === requestId.current) setBirds(result)
         })
@@ -323,6 +324,7 @@ export default function BirdCatalogPage() {
               <tr>
                 <th scope="col">Українська назва</th>
                 <th scope="col">Латинська назва</th>
+                <th scope="col">Rarity Status</th>
                 <th scope="col">Дії</th>
               </tr>
             </thead>
@@ -331,6 +333,15 @@ export default function BirdCatalogPage() {
                 <tr key={bird.id}>
                   <td>{bird.nameUk}</td>
                   <td className="bird-card__latin">{bird.nameLatin}</td>
+                  <td>
+                    <Link
+                      aria-label={`Керувати рідкістю птаха «${bird.nameUk}» (${bird.rarityStatus})`}
+                      className={`rarity-status rarity-status--${bird.rarityStatus.toLowerCase()} rarity-status-link`}
+                      to={`/admin/birds/${bird.id}/rarity`}
+                    >
+                      {bird.rarityStatus}
+                    </Link>
+                  </td>
                   <td>
                     <div className="bird-card__actions">
                       <button className="text-button" onClick={() => startEdit(bird)} type="button">

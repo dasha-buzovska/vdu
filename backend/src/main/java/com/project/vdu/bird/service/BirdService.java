@@ -4,6 +4,7 @@ import com.project.vdu.bird.Bird;
 import com.project.vdu.bird.BirdRepository;
 import com.project.vdu.bird.dto.BirdRequest;
 import com.project.vdu.bird.dto.BirdResponse;
+import com.project.vdu.bird.rarity.dto.BirdCatalogResponse;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,16 @@ public class BirdService {
 		return birds.stream()
 				.sorted((first, second) -> ukrainianCollator.compare(first.getNameUk(), second.getNameUk()))
 				.map(BirdService::toResponse)
+				.toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<BirdCatalogResponse> findBirdsWithRarityStatus(String search) {
+		String trimmedSearch = search == null ? "" : search.trim();
+		String prefix = trimmedSearch.isEmpty() ? null : toPrefixPattern(trimmedSearch);
+		Collator ukrainianCollator = Collator.getInstance(Locale.forLanguageTag("uk"));
+		return birdRepository.findCatalog(prefix).stream()
+				.sorted((first, second) -> ukrainianCollator.compare(first.nameUk(), second.nameUk()))
 				.toList();
 	}
 
@@ -112,6 +123,13 @@ public class BirdService {
 
 	private static String normalize(String name) {
 		return name.toLowerCase(Locale.ROOT);
+	}
+
+	private static String toPrefixPattern(String search) {
+		return search.replace("!", "!!")
+				.replace("%", "!%")
+				.replace("_", "!_")
+				.toLowerCase(Locale.ROOT) + "%";
 	}
 
 	private static BirdResponse toResponse(Bird bird) {
