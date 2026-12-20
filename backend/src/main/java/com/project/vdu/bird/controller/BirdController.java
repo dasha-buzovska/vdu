@@ -2,6 +2,7 @@ package com.project.vdu.bird.controller;
 
 import com.project.vdu.bird.dto.BirdRequest;
 import com.project.vdu.bird.dto.BirdResponse;
+import com.project.vdu.bird.rarity.dto.BirdCatalogResponse;
 import com.project.vdu.bird.service.BirdService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -12,8 +13,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,6 +33,11 @@ public class BirdController {
 	@GetMapping
 	public List<BirdResponse> findAll(@RequestParam(required = false) String search) {
 		return birdService.findAll(search);
+	}
+
+	@GetMapping("/catalog")
+	public List<BirdCatalogResponse> findAdminCatalog(@RequestParam(required = false) String search) {
+		return birdService.findBirdsWithRarityStatus(search);
 	}
 
 	@PostMapping
