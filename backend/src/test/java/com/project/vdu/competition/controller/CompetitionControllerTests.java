@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
 		"spring.datasource.url=jdbc:h2:mem:competition-api-tests;DB_CLOSE_DELAY=-1",
+		"spring.flyway.placeholders.bird-name-pattern-ops=",
 		"spring.datasource.username=sa",
 		"spring.datasource.driver-class-name=org.h2.Driver",
 		"app.security.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
