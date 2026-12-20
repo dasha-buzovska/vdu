@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
+import BirdCatalogPage from './pages/BirdCatalogPage'
 import CompetitionDetailsPage from './pages/CompetitionDetailsPage'
 import CompetitionsPage from './pages/CompetitionsPage'
 import CreateCompetitionPage from './pages/CreateCompetitionPage'
@@ -46,6 +47,16 @@ function AppLayout() {
           >
             Правила
           </NavLink>
+          {currentUser?.role === 'ADMIN' && (
+            <NavLink
+              to="/admin/birds"
+              className={({ isActive }) =>
+                isActive ? 'site-navigation__link site-navigation__link--active' : 'site-navigation__link'
+              }
+            >
+              Каталог птахів
+            </NavLink>
+          )}
         </nav>
         <nav className="site-nav" aria-label="Основна навігація">
           {isLoading ? (
@@ -81,6 +92,7 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="rules" element={<RulesPage />} />
+        <Route path="admin/birds" element={<BirdCatalogPage />} />
         <Route path="competitions" element={<CompetitionsPage />} />
         <Route path="competitions/new" element={<CreateCompetitionPage />} />
         <Route path="competitions/:id/teams/new" element={<CreateTeamPage />} />

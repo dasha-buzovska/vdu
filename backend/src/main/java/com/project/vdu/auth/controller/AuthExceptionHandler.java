@@ -1,5 +1,8 @@
 package com.project.vdu.auth.controller;
 
+import com.project.vdu.bird.service.BirdNameAlreadyExistsException;
+import com.project.vdu.bird.service.BirdNotFoundException;
+import com.project.vdu.bird.service.BirdReferencedException;
 import com.project.vdu.competition.service.CompetitionNotFoundException;
 import com.project.vdu.competition.service.CompetitionNotOpenForTeamsException;
 import com.project.vdu.competition.service.InvalidCompetitionDateRangeException;
@@ -88,5 +91,22 @@ public class AuthExceptionHandler {
 	ProblemDetail handleTeamAccessDenied() {
 		return ProblemDetail.forStatusAndDetail(
 				HttpStatus.FORBIDDEN, "Only the team captain or an administrator can edit this team");
+	}
+
+	@ExceptionHandler(BirdNotFoundException.class)
+	ProblemDetail handleBirdNotFound() {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Bird not found");
+	}
+
+	@ExceptionHandler(BirdNameAlreadyExistsException.class)
+	ProblemDetail handleBirdNameAlreadyExists() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "A bird with the same Ukrainian or Latin name already exists");
+	}
+
+	@ExceptionHandler(BirdReferencedException.class)
+	ProblemDetail handleBirdReferenced() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "This bird cannot be deleted because it is referenced by other records");
 	}
 }

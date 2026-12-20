@@ -9,6 +9,8 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    placeholders:
+      bird-name-pattern-ops: text_pattern_ops
   jpa:
     hibernate:
       ddl-auto: validate
