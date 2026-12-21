@@ -120,7 +120,7 @@ class TeamParticipationControllerTests {
 		assertThat(details.teamName()).isEqualTo("Public invitation");
 		assertThat(details.competitionId()).isEqualTo(participation.getCompetition().getId());
 		assertThat(details.startDate()).isEqualTo(today());
-		assertThat(details.endDate()).isEqualTo(today().plusDays(2));
+		assertThat(details.endDate().atStartOfDay(ZoneOffset.UTC).toInstant()).isEqualTo(today().plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant());
 		assertThat(details.expiresAt()).isEqualTo(response.expiresAt());
 		assertThat(result.getResponse().getContentAsString())
 				.doesNotContain("tokenHash", "createdBy", "password");
