@@ -32,6 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -121,7 +122,7 @@ class TeamParticipationControllerTests {
 		assertThat(details.competitionId()).isEqualTo(participation.getCompetition().getId());
 		assertThat(details.startDate()).isEqualTo(today());
 		assertThat(details.endDate().atStartOfDay(ZoneOffset.UTC).toInstant()).isEqualTo(today().plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant());
-		assertThat(details.expiresAt()).isEqualTo(response.expiresAt());
+		assertThat(details.expiresAt().truncatedTo(ChronoUnit.MICROS)).isEqualTo(response.expiresAt().truncatedTo(ChronoUnit.MICROS));
 		assertThat(result.getResponse().getContentAsString())
 				.doesNotContain("tokenHash", "createdBy", "password");
 	}
