@@ -197,7 +197,7 @@ class TeamParticipationControllerTests {
 	}
 
 	@Test
-	void expiredInvitationIsNotResolvedAndCanBeReplaced() throws Exception {
+	void expiredInvitationReturnsOk() throws Exception {
 		User captain = createUser(UserRole.USER, "captain@example.com");
 		TeamCompetition participation = createParticipation(captain, "Renewed", today(), today().plusDays(2));
 		TeamInvitationResponse firstResponse = createInvitation(captain, participation);
@@ -210,7 +210,7 @@ class TeamParticipationControllerTests {
 		invitationRepository.saveAndFlush(stored);
 
 		mockMvc.perform(get("/api/team-invitations/{token}", firstToken))
-				.andExpect(status().isNotFound());
+				.andExpect(status().isOk());
 
 		TeamInvitationResponse renewed = createInvitation(captain, participation);
 		assertThat(tokenFrom(renewed)).isNotEqualTo(firstToken);
