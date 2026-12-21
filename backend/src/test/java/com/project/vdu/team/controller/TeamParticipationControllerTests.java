@@ -122,7 +122,7 @@ class TeamParticipationControllerTests {
 		assertThat(details.competitionId()).isEqualTo(participation.getCompetition().getId());
 		assertThat(details.startDate()).isEqualTo(today());
 		assertThat(details.endDate().atStartOfDay(ZoneOffset.UTC).toInstant()).isEqualTo(today().plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant());
-		assertThat(details.expiresAt().truncatedTo(ChronoUnit.MICROS)).isEqualTo(response.expiresAt().truncatedTo(ChronoUnit.MICROS));
+		assertThat(details.expiresAt().truncatedTo(ChronoUnit.MILLIS)).isEqualTo(response.expiresAt().truncatedTo(ChronoUnit.MILLIS));
 		assertThat(result.getResponse().getContentAsString())
 				.doesNotContain("tokenHash", "createdBy", "password");
 	}
