@@ -1,6 +1,7 @@
 package com.project.vdu.team.controller;
 
 import com.project.vdu.competition.Competition;
+import com.project.vdu.competition.CompetitionParticipationStatus;
 import com.project.vdu.competition.CompetitionRepository;
 import com.project.vdu.competition.CompetitionStatus;
 import com.project.vdu.security.service.JwtService;
@@ -122,8 +123,10 @@ class TeamParticipationControllerTests {
 		assertThat(details.competitionId()).isEqualTo(participation.getCompetition().getId());
 		assertThat(details.startDate()).isEqualTo(today());
 		assertThat(details.endDate().atStartOfDay(ZoneOffset.UTC).toInstant()).isEqualTo(today().plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant());
+		assertThat(details.status()).isEqualTo(CompetitionParticipationStatus.IN_PROGRESS);
 		assertThat(details.expiresAt().truncatedTo(ChronoUnit.MILLIS)).isEqualTo(response.expiresAt().truncatedTo(ChronoUnit.MILLIS));
 		assertThat(result.getResponse().getContentAsString())
+				.contains("\"status\":\"IN_PROGRESS\"")
 				.doesNotContain("tokenHash", "createdBy", "password");
 	}
 

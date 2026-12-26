@@ -1,6 +1,7 @@
 package com.project.vdu.team.service;
 
 import com.project.vdu.competition.Competition;
+import com.project.vdu.competition.CompetitionParticipationStatus;
 import com.project.vdu.competition.CompetitionStatus;
 import com.project.vdu.team.TeamCompetition;
 import com.project.vdu.team.TeamCompetitionRepository;
@@ -114,6 +115,10 @@ public class TeamParticipationService {
 				competition.getName(),
 				competition.getStartDate(),
 				competition.getEndDate(),
+				CompetitionParticipationStatus.fromDates(
+						competition.getStartDate(),
+						competition.getEndDate(),
+						LocalDate.now(UTC_CLOCK)),
 				invitation.getExpiresAt());
 	}
 
