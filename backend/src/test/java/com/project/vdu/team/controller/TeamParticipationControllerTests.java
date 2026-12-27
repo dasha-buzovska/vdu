@@ -12,7 +12,6 @@ import com.project.vdu.team.TeamParticipation;
 import com.project.vdu.team.TeamParticipationRepository;
 import com.project.vdu.team.TeamMembership;
 import com.project.vdu.team.TeamMembershipRepository;
-import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.TeamRepository;
 import com.project.vdu.team.dto.TeamInvitationDetailsResponse;
 import com.project.vdu.team.dto.TeamInvitationResponse;
@@ -102,10 +101,7 @@ class TeamParticipationControllerTests {
 		assertThat(response.expiresAt()).isAfter(Instant.now());
 		assertThat(membershipRepository.findAll())
 				.singleElement()
-				.satisfies(membership -> {
-					assertThat(membership.getRole()).isEqualTo(TeamMembershipRole.CAPTAIN);
-					assertThat(membership.getUser().getId()).isEqualTo(captain.getId());
-				});
+				.satisfies(membership -> assertThat(membership.getUser().getId()).isEqualTo(captain.getId()));
 
 		String token = tokenFrom(response);
 		TeamParticipation stored = invitationRepository
@@ -170,11 +166,19 @@ class TeamParticipationControllerTests {
 		User captain = createUser(UserRole.USER, "captain@example.com");
 		TeamCompetition participation = createParticipation(captain, "Single active", today(), today().plusDays(1));
 		createInvitation(captain, participation);
+		TeamParticipation activeInvitation = invitationRepository
+				.findByTeamCompetition_Id(participation.getId())
+				.orElseThrow();
 
 		mockMvc.perform(post(invitationPath(participation))
 						.header("Authorization", bearer(captain)))
 				.andExpect(status().isConflict());
 		assertThat(invitationRepository.count()).isEqualTo(1);
+		assertThat(invitationRepository.findByTeamCompetition_Id(participation.getId()))
+				.hasValueSatisfying(invitation -> {
+					assertThat(invitation.getTokenHash()).isEqualTo(activeInvitation.getTokenHash());
+					assertThat(invitation.getExpiresAt()).isEqualTo(activeInvitation.getExpiresAt());
+				});
 	}
 
 	@Test
@@ -288,7 +292,7 @@ class TeamParticipationControllerTests {
 		competitionRepository.saveAndFlush(competition);
 		Team team = teamRepository.saveAndFlush(new Team(teamName));
 		membershipRepository.saveAndFlush(
-				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
+				new TeamMembership(team, captain));
 		return teamCompetitionRepository.saveAndFlush(new TeamCompetition(team, competition));
 	}
 

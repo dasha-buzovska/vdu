@@ -2,13 +2,14 @@ package com.project.vdu.team.service;
 
 import com.project.vdu.competition.Competition;
 import com.project.vdu.competition.CompetitionParticipationStatus;
+import com.project.vdu.competition.CompetitionRepository;
 import com.project.vdu.competition.CompetitionStatus;
+import com.project.vdu.competition.service.CompetitionNotFoundException;
 import com.project.vdu.team.TeamCompetition;
 import com.project.vdu.team.TeamCompetitionRepository;
 import com.project.vdu.team.TeamParticipation;
 import com.project.vdu.team.TeamParticipationRepository;
 import com.project.vdu.team.TeamMembershipRepository;
-import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.dto.TeamInvitationDetailsResponse;
 import com.project.vdu.team.dto.TeamInvitationResponse;
 import com.project.vdu.user.User;
@@ -41,19 +42,21 @@ public class TeamParticipationService {
 	private final TeamMembershipRepository teamMembershipRepository;
 	private final UserRepository userRepository;
 	private final String frontendBaseUrl;
+	private final CompetitionRepository competitionRepository;
 
 	public TeamParticipationService(
-			TeamCompetitionRepository teamCompetitionRepository,
-			TeamParticipationRepository teamParticipationRepository,
-			TeamMembershipRepository teamMembershipRepository,
-			UserRepository userRepository,
-			@Value("${app.frontend.base-url}") String frontendBaseUrl) {
+            TeamCompetitionRepository teamCompetitionRepository,
+            TeamParticipationRepository teamParticipationRepository,
+            TeamMembershipRepository teamMembershipRepository,
+            UserRepository userRepository,
+            @Value("${app.frontend.base-url}") String frontendBaseUrl, CompetitionRepository competitionRepository) {
 		this.teamCompetitionRepository = teamCompetitionRepository;
 		this.teamParticipationRepository = teamParticipationRepository;
 		this.teamMembershipRepository = teamMembershipRepository;
 		this.userRepository = userRepository;
 		this.frontendBaseUrl = frontendBaseUrl;
-	}
+        this.competitionRepository = competitionRepository;
+    }
 
 	@Transactional
 	public TeamInvitationResponse create(
@@ -61,16 +64,17 @@ public class TeamParticipationService {
 			Long competitionId,
 			String userSubject) {
 		User creator = findAuthenticatedUser(userSubject);
+		Competition competition = competitionRepository.findById(competitionId)
+				.orElseThrow(CompetitionNotFoundException::new);
 		TeamCompetition participation = teamCompetitionRepository
 				.findByTeam_IdAndCompetition_Id(teamId, competitionId)
 				.orElseThrow(TeamCompetitionNotFoundException::new);
-		boolean isCaptain = teamMembershipRepository.existsByTeam_IdAndUser_IdAndRole(
-				teamId, creator.getId(), TeamMembershipRole.CAPTAIN);
+		boolean isCaptain = teamMembershipRepository.existsByTeam_IdAndUser_Id(
+				teamId, creator.getId());
 		if (creator.getRole() != UserRole.ADMIN && !isCaptain) {
 			throw new TeamInvitationAccessDeniedException();
 		}
 
-		Competition competition = participation.getCompetition();
 		Instant now = Instant.now(UTC_CLOCK);
 		if (!isCompetitionOpen(competition, now)) {
 			throw new TeamInvitationUnavailableException();
@@ -135,7 +139,6 @@ public class TeamParticipationService {
 	private static boolean isCompetitionOpen(Competition competition, Instant now) {
 		LocalDate currentDate = now.atZone(ZoneOffset.UTC).toLocalDate();
 		return competition.getStatus() == CompetitionStatus.PUBLISHED
-				&& !currentDate.isBefore(competition.getStartDate())
 				&& !currentDate.isAfter(competition.getEndDate());
 	}
 

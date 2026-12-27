@@ -13,10 +13,10 @@ import com.project.vdu.team.TeamCompetition;
 import com.project.vdu.team.TeamCompetitionRepository;
 import com.project.vdu.team.TeamMembership;
 import com.project.vdu.team.TeamMembershipRepository;
-import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.TeamRepository;
 import com.project.vdu.team.dto.CompetitionAssociationResponse;
 import com.project.vdu.team.dto.CreateTeamRequest;
+import com.project.vdu.team.dto.MyTeamResponse;
 import com.project.vdu.team.dto.TeamResponse;
 import com.project.vdu.team.dto.UpdateTeamRequest;
 import com.project.vdu.region.dto.RegionResponse;
@@ -60,14 +60,17 @@ public class TeamService {
 
 	@Transactional
 	public TeamResponse create(Long competitionId, CreateTeamRequest request, String userSubject) {
-		Competition competition = competitionRepository.findById(competitionId)
+		Competition competition = competitionRepository.findByIdForUpdate(competitionId)
 				.orElseThrow(CompetitionNotFoundException::new);
 		if (competition.getStatus() != CompetitionStatus.PUBLISHED) {
 			throw new CompetitionNotOpenForTeamsException();
 		}
+		User captain = findAuthenticatedUser(userSubject);
+		if (!teamMembershipRepository.findAllByUserIdAndCompetitionId(captain.getId(), competitionId).isEmpty()) {
+			throw new UserAlreadyInCompetitionException();
+		}
 		Region region = regionRepository.findById(request.regionId())
 				.orElseThrow(RegionNotFoundException::new);
-		User captain = findAuthenticatedUser(userSubject);
 		String name = request.name().trim();
 		if (teamRepository.existsByNameIgnoreCase(name)) {
 			throw new TeamNameAlreadyExistsException();
@@ -75,7 +78,7 @@ public class TeamService {
 
 		Team team = saveTeam(new Team(name, region));
 		teamMembershipRepository.saveAndFlush(
-				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
+				new TeamMembership(team, captain));
 		teamCompetitionRepository.saveAndFlush(new TeamCompetition(team, competition));
 
 		return toResponse(team);
@@ -85,9 +88,9 @@ public class TeamService {
 	public TeamResponse update(Long teamId, UpdateTeamRequest request, String userSubject) {
 		Team team = findTeam(teamId);
 		User currentUser = findAuthenticatedUser(userSubject);
-		boolean isCaptain = teamMembershipRepository.existsByTeam_IdAndUser_IdAndRole(
-				teamId, currentUser.getId(), TeamMembershipRole.CAPTAIN);
-		if (currentUser.getRole() != UserRole.ADMIN && !isCaptain) {
+		boolean belongsToTeam = teamMembershipRepository.existsByTeam_IdAndUser_Id(
+				teamId, currentUser.getId());
+		if (currentUser.getRole() != UserRole.ADMIN && !belongsToTeam) {
 			throw new TeamAccessDeniedException();
 		}
 
@@ -134,6 +137,28 @@ public class TeamService {
 		return toResponse(findTeam(teamId));
 	}
 
+	@Transactional(readOnly = true)
+	public MyTeamResponse findMyTeam(Long competitionId, String userSubject) {
+		competitionRepository.findById(competitionId)
+				.orElseThrow(CompetitionNotFoundException::new);
+		User currentUser = findAuthenticatedUser(userSubject);
+		return teamMembershipRepository
+				.findAllByUserIdAndCompetitionId(currentUser.getId(), competitionId)
+				.stream()
+				.findFirst()
+				.map(membership -> {
+					Team team = membership.getTeam();
+					return new MyTeamResponse(
+							team.getId(),
+							team.getName(),
+							team.getRegion() == null
+									? null
+									: new RegionResponse(team.getRegion().getId(), team.getRegion().getName()),
+							currentUser.getRole());
+				})
+				.orElse(null);
+	}
+
 	private Team findTeam(Long teamId) {
 		return teamRepository.findWithRegionById(teamId)
 				.orElseThrow(TeamNotFoundException::new);
@@ -151,7 +176,7 @@ public class TeamService {
 						participation.getCompetition().getName()))
 				.toList();
 		TeamMembership captainMembership = teamMembershipRepository
-				.findFirstByTeam_IdAndRoleOrderByIdAsc(team.getId(), TeamMembershipRole.CAPTAIN)
+				.findFirstByTeam_IdOrderByIdAsc(team.getId())
 				.orElse(null);
 		Region region = team.getRegion();
 
@@ -161,7 +186,6 @@ public class TeamService {
 				team.getCreatedAt(),
 				competitions.isEmpty() ? null : competitions.getFirst().id(),
 				captainMembership == null ? null : captainMembership.getUser().getId(),
-				captainMembership == null ? null : captainMembership.getRole(),
 				region == null ? null : new RegionResponse(region.getId(), region.getName()),
 				competitions);
 	}

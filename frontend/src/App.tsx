@@ -10,6 +10,7 @@ import EditCompetitionPage from './pages/EditCompetitionPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import ParticipantPage from './pages/ParticipantPage'
 import RegisterPage from './pages/RegisterPage'
 import RulesPage from './pages/RulesPage'
 
@@ -100,8 +101,9 @@ export default function App() {
         <Route path="competitions/:id/teams/new" element={<CreateTeamPage />} />
         <Route path="competitions/:id/edit" element={<EditCompetitionPage />} />
         <Route path="competitions/:id" element={<CompetitionDetailsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
       </Route>
+      <Route path="join/:token" element={<ParticipantPage />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }

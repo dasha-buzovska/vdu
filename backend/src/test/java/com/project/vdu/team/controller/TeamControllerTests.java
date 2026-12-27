@@ -11,7 +11,6 @@ import com.project.vdu.team.TeamCompetition;
 import com.project.vdu.team.TeamCompetitionRepository;
 import com.project.vdu.team.TeamMembership;
 import com.project.vdu.team.TeamMembershipRepository;
-import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.TeamRepository;
 import com.project.vdu.team.dto.TeamResponse;
 import com.project.vdu.team.service.TeamService;
@@ -122,7 +121,6 @@ class TeamControllerTests {
 		assertThat(response.createdAt()).isNotNull();
 		assertThat(response.competitionId()).isEqualTo(competition.getId());
 		assertThat(response.captainUserId()).isEqualTo(user.getId());
-		assertThat(response.captainRole()).isEqualTo(TeamMembershipRole.CAPTAIN);
 		assertThat(response.region().id()).isEqualTo(region.getId());
 		assertThat(response.region().name()).isEqualTo(region.getName());
 		assertThat(response.competitions()).singleElement()
@@ -142,7 +140,6 @@ class TeamControllerTests {
 				.satisfies(membership -> {
 					assertThat(membership.getTeam().getId()).isEqualTo(team.getId());
 					assertThat(membership.getUser().getId()).isEqualTo(user.getId());
-					assertThat(membership.getRole()).isEqualTo(TeamMembershipRole.CAPTAIN);
 				});
 		assertThat(teamCompetitionRepository.findAll())
 				.singleElement()
@@ -250,13 +247,14 @@ class TeamControllerTests {
 	@Test
 	void databaseUniqueConstraintIsReturnedAsTeamNameConflictWhenPrecheckMisses() throws Exception {
 		User captain = createUser(UserRole.USER, "race-captain@example.com");
+		User otherCaptain = createUser(UserRole.USER, "other-race-captain@example.com");
 		Competition competition = createCompetition("Birding Day");
 		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
 		createTeam(captain, competition, regionId, "Race Team");
 		doReturn(false).when(teamRepository).existsByNameIgnoreCase(anyString());
 
 		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
-						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.header("Authorization", "Bearer " + jwtService.generateToken(otherCaptain))
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{"name":"race team","regionId":%d}
@@ -442,6 +440,95 @@ class TeamControllerTests {
 	}
 
 	@Test
+	void currentUserWithoutTeamGetsNoContentAndMustBeAuthenticated() throws Exception {
+		User user = createUser(UserRole.USER, "no-team@example.com");
+		Competition competition = createCompetition("No team");
+
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(user)))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", competition.getId()))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", 999999L)
+						.header("Authorization", "Bearer " + jwtService.generateToken(user)))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void currentUserGetsTheirTeamAndMembershipRoleForTheRequestedCompetition() throws Exception {
+		User captain = createUser(UserRole.USER, "captain@example.com");
+		Competition competition = createCompetition("My team");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		Long teamId = createTeam(captain, competition, regionId, "Team for me");
+
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain)))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"teamId\":" + teamId)
+						.contains("\"teamName\":\"Team for me\"")
+						.contains("\"region\":{\"id\":" + regionId)
+						.doesNotContain("password", "captain@example.com"));
+	}
+
+	@Test
+	void membershipInAnotherCompetitionDoesNotAffectTeamLookupOrCreation() throws Exception {
+		User captain = createUser(UserRole.USER, "multi-competition@example.com");
+		Competition firstCompetition = createCompetition("First competition");
+		Competition secondCompetition = createCompetition("Second competition");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		createTeam(captain, firstCompetition, regionId, "First team");
+
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", secondCompetition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain)))
+				.andExpect(status().isNoContent());
+
+		Long secondTeamId = createTeam(captain, secondCompetition, regionId, "Second team");
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", secondCompetition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain)))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"teamId\":" + secondTeamId)
+						.contains("\"teamName\":\"Second team\""));
+	}
+
+	@Test
+	void currentUserCannotCreateASecondTeamInTheSameCompetition() throws Exception {
+		User captain = createUser(UserRole.USER, "one-team@example.com");
+		Competition competition = createCompetition("Single team");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		createTeam(captain, competition, regionId, "First team");
+
+		mockMvc.perform(post("/api/competitions/{competitionId}/teams", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(captain))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name":"Second team","regionId":%d}
+								""".formatted(regionId)))
+				.andExpect(status().isConflict())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("User already belongs to a team in this competition"));
+
+		assertThat(teamRepository.count()).isEqualTo(1);
+		assertThat(teamMembershipRepository.count()).isEqualTo(1);
+		assertThat(teamCompetitionRepository.count()).isEqualTo(1);
+	}
+
+	@Test
+	void administratorRoleIsReturnedWhenAdministratorBelongsToTheTeam() throws Exception {
+		User admin = createUser(UserRole.ADMIN, "team-admin@example.com");
+		Competition competition = createCompetition("Admin team");
+		Long regionId = regionRepository.findById(1L).orElseThrow().getId();
+		createTeam(admin, competition, regionId, "Admin's team");
+
+		mockMvc.perform(get("/api/competitions/{competitionId}/my-team", competition.getId())
+						.header("Authorization", "Bearer " + jwtService.generateToken(admin)))
+				.andExpect(status().isOk())
+				.andExpect(result -> assertThat(result.getResponse().getContentAsString())
+						.contains("\"role\":\"ADMIN\""));
+	}
+
+	@Test
 	void teamCanParticipateInMultipleCompetitionsButNotTwiceInOne() {
 		Team team = teamRepository.saveAndFlush(new Team("Migrating Birds"));
 		Competition firstCompetition = createCompetition("Spring");
@@ -482,11 +569,11 @@ class TeamControllerTests {
 	void membershipDatabaseConstraintRejectsDuplicateTeamUserMembership() {
 		User captain = createUser(UserRole.USER, "captain@example.com");
 		Team team = teamRepository.saveAndFlush(new Team("Unique membership"));
-		teamMembershipRepository.saveAndFlush(new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
+		teamMembershipRepository.saveAndFlush(new TeamMembership(team, captain));
 		teamMembershipRepository.flush();
 
 		assertThatThrownBy(() -> teamMembershipRepository.saveAndFlush(
-				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN)))
+				new TeamMembership(team, captain)))
 				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
