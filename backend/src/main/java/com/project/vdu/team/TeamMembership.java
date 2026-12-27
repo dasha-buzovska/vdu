@@ -1,10 +1,7 @@
 package com.project.vdu.team;
 
 import com.project.vdu.user.User;
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,17 +29,12 @@ public class TeamMembership {
 	@JoinColumn(name = "user_id", nullable = false)
 	private User user;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "membership_role", nullable = false, length = 20)
-	private TeamMembershipRole role;
-
 	protected TeamMembership() {
 	}
 
-	public TeamMembership(Team team, User user, TeamMembershipRole role) {
+	public TeamMembership(Team team, User user) {
 		this.team = team;
 		this.user = user;
-		this.role = role;
 	}
 
 	public Long getId() {
@@ -55,9 +47,5 @@ public class TeamMembership {
 
 	public User getUser() {
 		return user;
-	}
-
-	public TeamMembershipRole getRole() {
-		return role;
 	}
 }

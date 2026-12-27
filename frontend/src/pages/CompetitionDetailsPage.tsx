@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError, ApiNetworkError } from '../api/apiError'
 import { getCompetition, updateCompetition, type Competition } from '../api/competitionsApi'
+import {
+  createTeamInvitation,
+  getMyTeam,
+  type MyTeam,
+  type TeamInvitationResponse,
+} from '../api/teamsApi'
 import { useAuth } from '../auth/AuthContext'
 import {
   formatCompetitionDate,
@@ -46,6 +52,34 @@ function getPublishErrorMessage(error: unknown): string {
   return 'Не вдалося опублікувати змагання. Спробуйте ще раз.'
 }
 
+function getInvitationErrorMessage(error: unknown): string {
+  if (error instanceof ApiNetworkError) {
+    return 'Не вдалося зв’язатися із сервером. Перевірте підключення та спробуйте ще раз.'
+  }
+  if (error instanceof ApiError && error.status === 401) {
+    return 'Сеанс завершився. Увійдіть знову та повторіть спробу.'
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return 'Створити посилання може лише капітан команди або адміністратор.'
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return 'Команду або її участь у змаганні не знайдено.'
+  }
+  if (error instanceof ApiError && error.status === 409) {
+    return 'Для цієї команди вже є активне посилання. Повторно отримати його наразі неможливо.'
+  }
+  return 'Не вдалося створити посилання. Спробуйте ще раз.'
+}
+
+function formatInvitationExpiration(expiresAt: string): string {
+  const date = new Date(expiresAt)
+  if (Number.isNaN(date.getTime())) return expiresAt
+  return new Intl.DateTimeFormat('uk-UA', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date)
+}
+
 export default function CompetitionDetailsPage() {
   const { currentUser } = useAuth()
   const { id } = useParams()
@@ -57,6 +91,14 @@ export default function CompetitionDetailsPage() {
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishError, setPublishError] = useState('')
   const [publishSucceeded, setPublishSucceeded] = useState(false)
+  const [myTeam, setMyTeam] = useState<MyTeam | undefined>()
+  const [teamLoading, setTeamLoading] = useState(true)
+  const [teamError, setTeamError] = useState<unknown>(null)
+  const [invitation, setInvitation] = useState<TeamInvitationResponse | null>(null)
+  const [isCreatingInvitation, setIsCreatingInvitation] = useState(false)
+  const [invitationError, setInvitationError] = useState('')
+  const [copyMessage, setCopyMessage] = useState('')
+  const [copyError, setCopyError] = useState('')
   const competitionId = id && /^[1-9]\d*$/.test(id) ? Number(id) : null
   const validCompetitionId =
     competitionId !== null && Number.isSafeInteger(competitionId) ? competitionId : null
@@ -88,6 +130,43 @@ export default function CompetitionDetailsPage() {
     }
   }, [validCompetitionId, reloadKey])
 
+  useEffect(() => {
+    if (validCompetitionId === null || !currentUser) {
+      setMyTeam(undefined)
+      setTeamError(null)
+      setTeamLoading(false)
+      setInvitation(null)
+      setInvitationError('')
+      setCopyMessage('')
+      setCopyError('')
+      return
+    }
+
+    let active = true
+    setTeamLoading(true)
+    setMyTeam(undefined)
+    setTeamError(null)
+    setInvitation(null)
+    setInvitationError('')
+    setCopyMessage('')
+    setCopyError('')
+
+    getMyTeam(validCompetitionId)
+      .then((result) => {
+        if (active) setMyTeam(result)
+      })
+      .catch((requestError: unknown) => {
+        if (active) setTeamError(requestError)
+      })
+      .finally(() => {
+        if (active) setTeamLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [validCompetitionId, currentUser?.id, reloadKey, location.key])
+
   const notFound = validCompetitionId === null || (error instanceof ApiError && error.status === 404)
   const timing = competition === null ? null : getCompetitionTiming(competition)
   const navigationNotice =
@@ -113,6 +192,36 @@ export default function CompetitionDetailsPage() {
       setPublishError(getPublishErrorMessage(requestError))
     } finally {
       setIsPublishing(false)
+    }
+  }
+
+  async function handleCreateInvitation() {
+    if (!myTeam || validCompetitionId === null || isCreatingInvitation) return
+
+    setInvitationError('')
+    setCopyMessage('')
+    setCopyError('')
+    setIsCreatingInvitation(true)
+    try {
+      const response = await createTeamInvitation(myTeam.teamId, validCompetitionId)
+      setInvitation(response)
+    } catch (requestError) {
+      setInvitationError(getInvitationErrorMessage(requestError))
+    } finally {
+      setIsCreatingInvitation(false)
+    }
+  }
+
+  async function handleCopyInvitation() {
+    if (!invitation) return
+
+    setCopyMessage('')
+    setCopyError('')
+    try {
+      await navigator.clipboard.writeText(invitation.invitationLink)
+      setCopyMessage('Посилання скопійовано.')
+    } catch {
+      setCopyError('Не вдалося скопіювати посилання. Скопіюйте його вручну.')
     }
   }
 
@@ -209,7 +318,82 @@ export default function CompetitionDetailsPage() {
               </button>
             </div>
           )}
-          {currentUser && competition.status === 'PUBLISHED' && (
+          {teamLoading && currentUser && (
+            <p className="competition-my-team__loading" role="status">
+              Перевіряємо вашу команду…
+            </p>
+          )}
+          {!teamLoading && teamError !== null && currentUser && (
+            <div className="page-message page-message--error competition-my-team__error" role="alert">
+              <p>Не вдалося перевірити вашу команду. Спробуйте ще раз.</p>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setReloadKey((key) => key + 1)}
+              >
+                Спробувати ще раз
+              </button>
+            </div>
+          )}
+          {!teamLoading && teamError === null && myTeam && (
+            <section className="competition-my-team" aria-labelledby="competition-my-team-title">
+              <div className="competition-my-team__heading">
+                <h2 id="competition-my-team-title">Ваша команда</h2>
+                {(myTeam.role === 'USER' || myTeam.role === 'ADMIN') && (
+                  <button
+                    className="competition-my-team__invite-button"
+                    disabled={isCreatingInvitation}
+                    onClick={handleCreateInvitation}
+                    type="button"
+                  >
+                    {isCreatingInvitation ? 'Запитуємо посилання…' : 'Запросити учасників'}
+                  </button>
+                )}
+              </div>
+              <dl className="competition-info">
+                <div>
+                  <dt>Назва</dt>
+                  <dd>{myTeam.teamName}</dd>
+                </div>
+                {myTeam.region && (
+                  <div>
+                    <dt>Регіон</dt>
+                    <dd>{myTeam.region.name}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Ваша роль</dt>
+                  <dd>{myTeam.role === 'USER' ? 'Користувач' : 'Адміністратор'}</dd>
+                </div>
+              </dl>
+              {invitationError && <p className="auth-form__error" role="alert">{invitationError}</p>}
+              {invitation && (
+                <div className="competition-invitation">
+                  <p className="competition-invitation__label">Посилання для учасників:</p>
+                  <a
+                    className="competition-invitation__link"
+                    href={invitation.invitationLink}
+                  >
+                    {invitation.invitationLink}
+                  </a>
+                  <p className="competition-invitation__expiration">
+                    Дійсне до: {formatInvitationExpiration(invitation.expiresAt)}
+                  </p>
+                  <button
+                    className="text-button competition-invitation__copy"
+                    onClick={handleCopyInvitation}
+                    type="button"
+                  >
+                    Скопіювати
+                  </button>
+                  {copyMessage && <p className="success-message" role="status">{copyMessage}</p>}
+                  {copyError && <p className="auth-form__error" role="alert">{copyError}</p>}
+                </div>
+              )}
+            </section>
+          )}
+          {currentUser && competition.status === 'PUBLISHED'
+            && !teamLoading && teamError === null && !myTeam && (
             <Link
               className="primary-link competition-team-link"
               to={`/competitions/${competition.id}/teams/new`}

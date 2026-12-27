@@ -1,7 +1,7 @@
 import { ApiError, ApiNetworkError, type ApiErrorDetails } from './apiError'
 import { getToken } from './tokenStorage'
 
-const DEFAULT_API_BASE_URL = 'http://localhost:8080/api'
+const DEFAULT_API_BASE_URL = '/api'
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '')
 
 type QueryParameters = Record<string, string | number | boolean | null | undefined>
@@ -50,7 +50,7 @@ function parseErrorDetails(responseText: string): ApiErrorDetails | undefined {
 
 function buildUrl(path: string, params?: ApiRequestOptions['params']): string {
   const normalizedPath = path.replace(/^\/+/, '')
-  const url = new URL(`${API_BASE_URL}/${normalizedPath}`)
+  const url = new URL(`${API_BASE_URL}/${normalizedPath}`, window.location.origin)
 
   if (params instanceof URLSearchParams) {
     params.forEach((value, key) => url.searchParams.append(key, value))

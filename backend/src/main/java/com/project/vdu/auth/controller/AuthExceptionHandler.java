@@ -21,6 +21,7 @@ import com.project.vdu.team.service.TeamInvitationAlreadyActiveException;
 import com.project.vdu.team.service.TeamInvitationNotFoundException;
 import com.project.vdu.team.service.TeamInvitationUnavailableException;
 import com.project.vdu.team.service.TeamNameAlreadyExistsException;
+import com.project.vdu.team.service.UserAlreadyInCompetitionException;
 import com.project.vdu.team.service.TeamNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -93,6 +94,12 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(TeamNameAlreadyExistsException.class)
 	ProblemDetail handleTeamNameAlreadyExists() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Team name is already taken");
+	}
+
+	@ExceptionHandler(UserAlreadyInCompetitionException.class)
+	ProblemDetail handleUserAlreadyInCompetition() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "User already belongs to a team in this competition");
 	}
 
 	@ExceptionHandler(TeamAccessDeniedException.class)

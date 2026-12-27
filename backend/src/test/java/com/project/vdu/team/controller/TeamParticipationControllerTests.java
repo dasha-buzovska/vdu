@@ -1,6 +1,7 @@
 package com.project.vdu.team.controller;
 
 import com.project.vdu.competition.Competition;
+import com.project.vdu.competition.CompetitionParticipationStatus;
 import com.project.vdu.competition.CompetitionRepository;
 import com.project.vdu.competition.CompetitionStatus;
 import com.project.vdu.security.service.JwtService;
@@ -11,7 +12,6 @@ import com.project.vdu.team.TeamParticipation;
 import com.project.vdu.team.TeamParticipationRepository;
 import com.project.vdu.team.TeamMembership;
 import com.project.vdu.team.TeamMembershipRepository;
-import com.project.vdu.team.TeamMembershipRole;
 import com.project.vdu.team.TeamRepository;
 import com.project.vdu.team.dto.TeamInvitationDetailsResponse;
 import com.project.vdu.team.dto.TeamInvitationResponse;
@@ -101,10 +101,7 @@ class TeamParticipationControllerTests {
 		assertThat(response.expiresAt()).isAfter(Instant.now());
 		assertThat(membershipRepository.findAll())
 				.singleElement()
-				.satisfies(membership -> {
-					assertThat(membership.getRole()).isEqualTo(TeamMembershipRole.CAPTAIN);
-					assertThat(membership.getUser().getId()).isEqualTo(captain.getId());
-				});
+				.satisfies(membership -> assertThat(membership.getUser().getId()).isEqualTo(captain.getId()));
 
 		String token = tokenFrom(response);
 		TeamParticipation stored = invitationRepository
@@ -122,8 +119,10 @@ class TeamParticipationControllerTests {
 		assertThat(details.competitionId()).isEqualTo(participation.getCompetition().getId());
 		assertThat(details.startDate()).isEqualTo(today());
 		assertThat(details.endDate().atStartOfDay(ZoneOffset.UTC).toInstant()).isEqualTo(today().plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant());
+		assertThat(details.status()).isEqualTo(CompetitionParticipationStatus.IN_PROGRESS);
 		assertThat(details.expiresAt().truncatedTo(ChronoUnit.MILLIS)).isEqualTo(response.expiresAt().truncatedTo(ChronoUnit.MILLIS));
 		assertThat(result.getResponse().getContentAsString())
+				.contains("\"status\":\"IN_PROGRESS\"")
 				.doesNotContain("tokenHash", "createdBy", "password");
 	}
 
@@ -167,11 +166,19 @@ class TeamParticipationControllerTests {
 		User captain = createUser(UserRole.USER, "captain@example.com");
 		TeamCompetition participation = createParticipation(captain, "Single active", today(), today().plusDays(1));
 		createInvitation(captain, participation);
+		TeamParticipation activeInvitation = invitationRepository
+				.findByTeamCompetition_Id(participation.getId())
+				.orElseThrow();
 
 		mockMvc.perform(post(invitationPath(participation))
 						.header("Authorization", bearer(captain)))
 				.andExpect(status().isConflict());
 		assertThat(invitationRepository.count()).isEqualTo(1);
+		assertThat(invitationRepository.findByTeamCompetition_Id(participation.getId()))
+				.hasValueSatisfying(invitation -> {
+					assertThat(invitation.getTokenHash()).isEqualTo(activeInvitation.getTokenHash());
+					assertThat(invitation.getExpiresAt()).isEqualTo(activeInvitation.getExpiresAt());
+				});
 	}
 
 	@Test
@@ -285,7 +292,7 @@ class TeamParticipationControllerTests {
 		competitionRepository.saveAndFlush(competition);
 		Team team = teamRepository.saveAndFlush(new Team(teamName));
 		membershipRepository.saveAndFlush(
-				new TeamMembership(team, captain, TeamMembershipRole.CAPTAIN));
+				new TeamMembership(team, captain));
 		return teamCompetitionRepository.saveAndFlush(new TeamCompetition(team, competition));
 	}
 

@@ -1,11 +1,13 @@
 package com.project.vdu.team.controller;
 
 import com.project.vdu.team.dto.CreateTeamRequest;
+import com.project.vdu.team.dto.MyTeamResponse;
 import com.project.vdu.team.dto.TeamResponse;
 import com.project.vdu.team.dto.UpdateTeamRequest;
 import com.project.vdu.team.service.TeamService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +41,14 @@ public class TeamController {
 	@GetMapping("/teams/{teamId}")
 	public TeamResponse findById(@PathVariable Long teamId) {
 		return teamService.findById(teamId);
+	}
+
+	@GetMapping("/competitions/{competitionId}/my-team")
+	public ResponseEntity<MyTeamResponse> findMyTeam(
+			@PathVariable Long competitionId,
+			@AuthenticationPrincipal Jwt jwt) {
+		MyTeamResponse myTeam = teamService.findMyTeam(competitionId, jwt.getSubject());
+		return myTeam == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(myTeam);
 	}
 
 	@PutMapping("/teams/{teamId}")
