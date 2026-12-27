@@ -3,6 +3,8 @@ package com.project.vdu.auth.controller;
 import com.project.vdu.bird.service.BirdNameAlreadyExistsException;
 import com.project.vdu.bird.service.BirdNotFoundException;
 import com.project.vdu.bird.service.BirdReferencedException;
+import com.project.vdu.bird.count.BirdCountContextMismatchException;
+import com.project.vdu.team.service.BirdCountCompetitionNotInProgressException;
 import com.project.vdu.bird.rarity.service.BirdRarityAlreadyExistsException;
 import com.project.vdu.bird.rarity.service.BirdRarityNotFoundException;
 import com.project.vdu.bird.rarity.service.InvalidBirdRarityException;
@@ -134,6 +136,18 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(TeamInvitationNotFoundException.class)
 	ProblemDetail handleTeamInvitationNotFound() {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Invitation not found");
+	}
+
+	@ExceptionHandler(BirdCountCompetitionNotInProgressException.class)
+	ProblemDetail handleBirdCountCompetitionNotInProgress() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, "Bird counts can only be submitted while the competition is in progress");
+	}
+
+	@ExceptionHandler(BirdCountContextMismatchException.class)
+	ProblemDetail handleBirdCountContextMismatch() {
+		return ProblemDetail.forStatusAndDetail(
+				HttpStatus.BAD_REQUEST, "Team or competition does not match the invitation");
 	}
 
 	@ExceptionHandler(BirdNotFoundException.class)

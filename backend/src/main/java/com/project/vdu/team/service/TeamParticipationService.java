@@ -76,7 +76,7 @@ public class TeamParticipationService {
 		}
 
 		Instant now = Instant.now(UTC_CLOCK);
-		if (!isCompetitionOpen(competition, now)) {
+		if (!isCompetitionOpenForInvitation(competition, now)) {
 			throw new TeamInvitationUnavailableException();
 		}
 
@@ -126,6 +126,23 @@ public class TeamParticipationService {
 				invitation.getExpiresAt());
 	}
 
+	@Transactional
+	public TeamCompetition resolveActiveTeamCompetitionForBirdCount(String token, Long competitionId) {
+		String tokenHash = hashToken(token);
+		Competition competition = competitionRepository.findById(competitionId).orElseThrow(CompetitionNotFoundException::new);
+		Instant now = Instant.now(UTC_CLOCK);
+		isCompetitionOpen(competition, now);
+		if (!isCompetitionOpen(competition, now)) {
+			throw new BirdCountCompetitionNotInProgressException();
+		}
+		TeamParticipation invitation = teamParticipationRepository
+				.findWithTeamCompetitionByTokenHash(tokenHash)
+				.orElseThrow(TeamInvitationNotFoundException::new);
+		return teamCompetitionRepository
+				.findById(invitation.getTeamCompetition().getId())
+				.orElseThrow(TeamInvitationNotFoundException::new);
+	}
+
 	private User findAuthenticatedUser(String userSubject) {
 		try {
 			long userId = Long.parseLong(userSubject);
@@ -136,10 +153,15 @@ public class TeamParticipationService {
 		}
 	}
 
-	private static boolean isCompetitionOpen(Competition competition, Instant now) {
+	private static boolean isCompetitionOpenForInvitation(Competition competition, Instant now) {
 		LocalDate currentDate = now.atZone(ZoneOffset.UTC).toLocalDate();
 		return competition.getStatus() == CompetitionStatus.PUBLISHED
 				&& !currentDate.isAfter(competition.getEndDate());
+	}
+
+	private static boolean isCompetitionOpen(Competition competition, Instant now) {
+		LocalDate currentDate = now.atZone(ZoneOffset.UTC).toLocalDate();
+		return currentDate.isEqual(competition.getStartDate()) && currentDate.isEqual(competition.getEndDate());
 	}
 
 	private static Instant calculateExpiration(Instant now, LocalDate endDate) {

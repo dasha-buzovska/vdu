@@ -55,6 +55,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/auth/bootstrap-admin").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
 						.requestMatchers(HttpMethod.GET, "/api/team-invitations/*").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/team-invitations/*/bird-counts").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/teams/*/competitions/*/invitations")
 						.authenticated()
 						.requestMatchers(HttpMethod.GET, "/api/regions", "/api/teams/**").authenticated()
