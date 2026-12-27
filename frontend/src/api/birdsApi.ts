@@ -37,7 +37,6 @@ export interface BirdRarityRequest {
 export function getBirds(search?: string): Promise<Bird[]> {
   const trimmedSearch = search?.trim()
   return apiClient.get<Bird[]>('/birds', {
-    authenticated: true,
     ...(trimmedSearch ? { params: { search: trimmedSearch } } : {}),
   })
 }

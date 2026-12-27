@@ -38,9 +38,36 @@ export type TeamInvitationDetails = {
   expiresAt: string
 }
 
+export type BirdCountItem = {
+  birdId: number
+  quantity: number
+}
+
+export type BirdCountItemResult = {
+  birdId: number
+  addedQuantity: number
+  totalCount: number
+}
+
+export type BirdCountResponse = {
+  birds: BirdCountItemResult[]
+}
+
 export function getTeamInvitationDetails(token: string): Promise<TeamInvitationDetails> {
   return apiClient.get<TeamInvitationDetails>(
     `/team-invitations/${encodeURIComponent(token)}`,
+  )
+}
+
+export function addBirdCounts(
+  token: string,
+  teamId: number,
+  competitionId: number,
+  birds: BirdCountItem[],
+): Promise<BirdCountResponse> {
+  return apiClient.post<BirdCountResponse>(
+    `/team-invitations/${encodeURIComponent(token)}/bird-counts`,
+    { teamId, competitionId, birds },
   )
 }
 
