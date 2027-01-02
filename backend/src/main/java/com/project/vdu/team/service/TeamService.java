@@ -1,6 +1,9 @@
 package com.project.vdu.team.service;
 
+import com.project.vdu.bird.count.BirdCountRepository;
+import com.project.vdu.bird.count.dto.BirdCountDetailsResponse;
 import com.project.vdu.competition.Competition;
+import com.project.vdu.competition.CompetitionParticipationStatus;
 import com.project.vdu.competition.CompetitionRepository;
 import com.project.vdu.competition.CompetitionStatus;
 import com.project.vdu.competition.service.CompetitionNotFoundException;
@@ -17,9 +20,9 @@ import com.project.vdu.team.TeamRepository;
 import com.project.vdu.team.dto.CompetitionAssociationResponse;
 import com.project.vdu.team.dto.CreateTeamRequest;
 import com.project.vdu.team.dto.MyTeamResponse;
+import com.project.vdu.region.dto.RegionResponse;
 import com.project.vdu.team.dto.TeamResponse;
 import com.project.vdu.team.dto.UpdateTeamRequest;
-import com.project.vdu.region.dto.RegionResponse;
 import com.project.vdu.user.User;
 import com.project.vdu.user.UserRepository;
 import com.project.vdu.user.UserRole;
@@ -29,6 +32,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +47,7 @@ public class TeamService {
 	private final CompetitionRepository competitionRepository;
 	private final RegionRepository regionRepository;
 	private final UserRepository userRepository;
+	private final BirdCountRepository birdCountRepository;
 
 	public TeamService(
 			TeamRepository teamRepository,
@@ -49,13 +55,15 @@ public class TeamService {
 			TeamCompetitionRepository teamCompetitionRepository,
 			CompetitionRepository competitionRepository,
 			RegionRepository regionRepository,
-			UserRepository userRepository) {
+			UserRepository userRepository,
+			BirdCountRepository birdCountRepository) {
 		this.teamRepository = teamRepository;
 		this.teamMembershipRepository = teamMembershipRepository;
 		this.teamCompetitionRepository = teamCompetitionRepository;
 		this.competitionRepository = competitionRepository;
 		this.regionRepository = regionRepository;
 		this.userRepository = userRepository;
+		this.birdCountRepository = birdCountRepository;
 	}
 
 	@Transactional
@@ -139,22 +147,41 @@ public class TeamService {
 
 	@Transactional(readOnly = true)
 	public MyTeamResponse findMyTeam(Long competitionId, String userSubject) {
-		competitionRepository.findById(competitionId)
+		Competition competition = competitionRepository.findById(competitionId)
 				.orElseThrow(CompetitionNotFoundException::new);
 		User currentUser = findAuthenticatedUser(userSubject);
+		boolean competitionStarted = CompetitionParticipationStatus.fromDates(
+				competition.getStartDate(),
+				competition.getEndDate(),
+				LocalDate.now(ZoneOffset.UTC)) != CompetitionParticipationStatus.NOT_STARTED;
 		return teamMembershipRepository
 				.findAllByUserIdAndCompetitionId(currentUser.getId(), competitionId)
 				.stream()
 				.findFirst()
 				.map(membership -> {
 					Team team = membership.getTeam();
+					List<BirdCountDetailsResponse> birdCounts = competitionStarted
+							? birdCountRepository
+									.findAllByTeamCompetition_IdOrderByBird_NameUk(
+											teamCompetitionRepository
+													.findIdByTeamAndCompetition(team.getId(), competitionId)
+													.orElseThrow(TeamCompetitionNotFoundException::new))
+									.stream()
+									.map(birdCount -> new BirdCountDetailsResponse(
+											birdCount.getBird().getId(),
+											birdCount.getBird().getNameUk(),
+											birdCount.getBird().getNameLatin(),
+											birdCount.getCount()))
+									.toList()
+							: List.of();
 					return new MyTeamResponse(
 							team.getId(),
 							team.getName(),
 							team.getRegion() == null
 									? null
 									: new RegionResponse(team.getRegion().getId(), team.getRegion().getName()),
-							currentUser.getRole());
+							currentUser.getRole(),
+							birdCounts);
 				})
 				.orElse(null);
 	}

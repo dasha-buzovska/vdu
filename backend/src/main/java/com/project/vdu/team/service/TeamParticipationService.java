@@ -139,7 +139,7 @@ public class TeamParticipationService {
 				.findWithTeamCompetitionByTokenHash(tokenHash)
 				.orElseThrow(TeamInvitationNotFoundException::new);
 		return teamCompetitionRepository
-				.findById(invitation.getTeamCompetition().getId())
+				.findByIdForUpdate(invitation.getTeamCompetition().getId())
 				.orElseThrow(TeamInvitationNotFoundException::new);
 	}
 

@@ -60,4 +60,8 @@ public class BirdCount {
 	public int getCount() {
 		return count;
 	}
+
+	public void updateCount(int count) {
+		this.count = count;
+	}
 }

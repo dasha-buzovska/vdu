@@ -18,6 +18,14 @@ export type MyTeam = {
     name: string
   } | null
   role: 'USER' | 'ADMIN'
+  birdCounts: BirdCountDetails[]
+}
+
+export type BirdCountDetails = {
+  birdId: number
+  nameUk: string
+  nameLatin: string
+  count: number
 }
 
 export type TeamInvitationResponse = {
@@ -39,6 +47,11 @@ export type TeamInvitationDetails = {
 }
 
 export type BirdCountItem = {
+  birdId: number
+  quantity: number
+}
+
+export type TeamBirdCountSyncItem = {
   birdId: number
   quantity: number
 }
@@ -68,6 +81,18 @@ export function addBirdCounts(
   return apiClient.post<BirdCountResponse>(
     `/team-invitations/${encodeURIComponent(token)}/bird-counts`,
     { teamId, competitionId, birds },
+  )
+}
+
+export function synchronizeTeamBirdCounts(
+  teamId: number,
+  competitionId: number,
+  birds: TeamBirdCountSyncItem[],
+): Promise<BirdCountDetails[]> {
+  return apiClient.put<BirdCountDetails[]>(
+    `/teams/${teamId}/competitions/${competitionId}/bird-counts`,
+    { teamId, competitionId, birds },
+    { authenticated: true },
   )
 }
 

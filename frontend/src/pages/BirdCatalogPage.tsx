@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ApiError, ApiNetworkError } from '../api/apiError'
 import {
@@ -7,10 +7,11 @@ import {
   getBirdCatalog,
   updateBird,
   type Bird,
-  type BirdRarityStatus,
   type BirdRequest,
 } from '../api/birdsApi'
 import { useAuth } from '../auth/AuthContext'
+import { BirdSearchField } from '../birds/BirdSearchField'
+import { useBirdSearch } from '../birds/useBirdSearch'
 
 type BirdField = keyof BirdRequest
 type BirdFieldErrors = Partial<Record<BirdField, string>>
@@ -70,10 +71,6 @@ function getDeleteErrorMessage(error: unknown): string {
 
 export default function BirdCatalogPage() {
   const { currentUser, isLoading: isAuthLoading } = useAuth()
-  const [birds, setBirds] = useState<(Bird & { rarityStatus: BirdRarityStatus })[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadError, setLoadError] = useState<unknown>(null)
-  const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingBird, setEditingBird] = useState<Bird | null>(null)
@@ -83,34 +80,16 @@ export default function BirdCatalogPage() {
   const [notice, setNotice] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [deletingBirdId, setDeletingBirdId] = useState<number | null>(null)
-  const requestId = useRef(0)
-
-  useEffect(() => {
-    if (isAuthLoading || currentUser?.role !== 'ADMIN') {
-      setIsLoading(false)
-      return
-    }
-
-    const currentRequestId = ++requestId.current
-    setIsLoading(true)
-    setLoadError(null)
-    const timeoutId = window.setTimeout(() => {
-      getBirdCatalog(search)
-        .then((result) => {
-          if (currentRequestId === requestId.current) setBirds(result)
-        })
-        .catch((error: unknown) => {
-          if (currentRequestId === requestId.current) setLoadError(error)
-        })
-        .finally(() => {
-          if (currentRequestId === requestId.current) setIsLoading(false)
-        })
-    }, 300)
-
-    return () => {
-      window.clearTimeout(timeoutId)
-    }
-  }, [currentUser?.role, isAuthLoading, reloadKey, search])
+  const {
+    birds,
+    isLoading,
+    error: loadError,
+    reload,
+  } = useBirdSearch(
+    getBirdCatalog,
+    search,
+    !isAuthLoading && currentUser?.role === 'ADMIN',
+  )
 
   if (isAuthLoading) {
     return <p role="status">Перевіряємо сесію…</p>
@@ -188,7 +167,7 @@ export default function BirdCatalogPage() {
       setIsFormOpen(false)
       setEditingBird(null)
       setValues(EMPTY_VALUES)
-      setReloadKey((key) => key + 1)
+      reload()
     } catch (error) {
       setFormError(getSaveErrorMessage(error))
     } finally {
@@ -204,7 +183,7 @@ export default function BirdCatalogPage() {
     try {
       await deleteBird(bird.id)
       setNotice(`Птаха «${bird.nameUk}» видалено.`)
-      setReloadKey((key) => key + 1)
+      reload()
     } catch (error) {
       setFormError(getDeleteErrorMessage(error))
     } finally {
@@ -229,20 +208,7 @@ export default function BirdCatalogPage() {
         )}
       </div>
 
-      <label className="bird-catalog__search-label" htmlFor="bird-search">
-        Пошук за українською назвою
-      </label>
-      <input
-        className="bird-catalog__search"
-        id="bird-search"
-        onChange={(event) => {
-          requestId.current += 1
-          setSearch(event.target.value)
-        }}
-        placeholder="Почніть вводити назву…"
-        type="search"
-        value={search}
-      />
+      <BirdSearchField id="bird-search" onChange={setSearch} value={search} />
 
       {notice && (
         <p className="success-message" role="status">
@@ -306,7 +272,7 @@ export default function BirdCatalogPage() {
       {!isLoading && loadError !== null && (
         <div className="page-message page-message--error" role="alert">
           <p>{getLoadErrorMessage(loadError)}</p>
-          <button className="text-button" onClick={() => setReloadKey((key) => key + 1)} type="button">
+          <button className="text-button" onClick={reload} type="button">
             Спробувати ще раз
           </button>
         </div>

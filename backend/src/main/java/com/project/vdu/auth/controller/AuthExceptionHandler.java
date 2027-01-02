@@ -147,7 +147,7 @@ public class AuthExceptionHandler {
 	@ExceptionHandler(BirdCountContextMismatchException.class)
 	ProblemDetail handleBirdCountContextMismatch() {
 		return ProblemDetail.forStatusAndDetail(
-				HttpStatus.BAD_REQUEST, "Team or competition does not match the invitation");
+				HttpStatus.BAD_REQUEST, "Team or competition does not match the request");
 	}
 
 	@ExceptionHandler(BirdNotFoundException.class)

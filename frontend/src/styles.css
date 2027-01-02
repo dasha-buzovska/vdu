@@ -537,10 +537,155 @@ h1 {
   margin-top: 1.5rem;
 }
 
+.team-bird-counts {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-bird-counts__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid #dfe7dc;
+  border-radius: 0.65rem;
+}
+
+.team-bird-counts__names {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.team-bird-counts__names strong {
+  overflow-wrap: anywhere;
+}
+
+.team-bird-counts__names span {
+  color: #66776a;
+  font-size: 0.9rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.team-bird-count-form input,
+.team-bird-count-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #b9c9b9;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.team-bird-counts__item input {
+  text-align: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #b9c9b9;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.team-bird-counts__delete {
+  color: #a22626;
+}
+
+.team-bird-count-form {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #f5f7f2;
+}
+
+.team-bird-count-form h3,
+.team-bird-count-form p {
+  margin: 0;
+}
+
+.team-bird-count-form label {
+  margin-top: 0.3rem;
+  color: #526357;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.team-bird-count-form button {
+  justify-self: start;
+}
+
+.team-bird-count-form__options {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-bird-count-form__options li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #dfe7dc;
+}
+
+.team-bird-count-form__options li > span {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.team-bird-count-form__options em {
+  color: #66776a;
+  font-size: 0.9rem;
+}
+
+.team-bird-count-form button:disabled,
+.team-bird-counts__item button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 @media (max-width: 520px) {
   .competition-my-team__heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .team-bird-counts__item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem 0.6rem;
+  }
+
+  .team-bird-counts__names {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .team-bird-counts__item input {
+    width: 6rem;
+  }
+
+  .team-bird-counts__item button {
+    grid-column: span 2;
+    justify-self: start;
+    min-height: 2.5rem;
   }
 }
 
