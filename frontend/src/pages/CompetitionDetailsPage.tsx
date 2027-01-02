@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ApiError, ApiNetworkError } from '../api/apiError'
+import { getBirds, type Bird } from '../api/birdsApi'
+import { BirdSearchField } from '../birds/BirdSearchField'
+import { useBirdSearch } from '../birds/useBirdSearch'
 import { getCompetition, updateCompetition, type Competition } from '../api/competitionsApi'
 import {
   createTeamInvitation,
   getMyTeam,
+  synchronizeTeamBirdCounts,
+  type BirdCountDetails,
   type MyTeam,
   type TeamInvitationResponse,
 } from '../api/teamsApi'
@@ -80,6 +85,27 @@ function formatInvitationExpiration(expiresAt: string): string {
   }).format(date)
 }
 
+function getBirdCountErrorMessage(error: unknown): string {
+  if (error instanceof ApiNetworkError) {
+    return 'Не вдалося зв’язатися із сервером. Перевірте підключення та спробуйте ще раз.'
+  }
+  if (error instanceof ApiError && error.status === 401) {
+    return 'Сеанс завершився. Увійдіть знову та повторіть спробу.'
+  }
+  if (error instanceof ApiError && error.status === 403) {
+    return 'Керувати кількістю може лише капітан команди або адміністратор.'
+  }
+  if (error instanceof ApiError && error.status === 404) {
+    return 'Команду, птаха або запис кількості не знайдено.'
+  }
+  if (error instanceof ApiError && error.status === 400) {
+    return 'Перевірте список птахів: кількість має бути цілим числом від 0 до 2 147 483 647.'
+  }
+  return 'Не вдалося зберегти зміни кількості птахів. Спробуйте ще раз.'
+}
+
+type TeamBirdDraft = BirdCountDetails & { quantity: string }
+
 export default function CompetitionDetailsPage() {
   const { currentUser } = useAuth()
   const { id } = useParams()
@@ -99,6 +125,11 @@ export default function CompetitionDetailsPage() {
   const [invitationError, setInvitationError] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
   const [copyError, setCopyError] = useState('')
+  const [birdSearch, setBirdSearch] = useState('')
+  const [draftBirds, setDraftBirds] = useState<TeamBirdDraft[]>([])
+  const [isSavingBirdCounts, setIsSavingBirdCounts] = useState(false)
+  const [birdCountError, setBirdCountError] = useState('')
+  const [birdCountMessage, setBirdCountMessage] = useState('')
   const competitionId = id && /^[1-9]\d*$/.test(id) ? Number(id) : null
   const validCompetitionId =
     competitionId !== null && Number.isSafeInteger(competitionId) ? competitionId : null
@@ -139,6 +170,10 @@ export default function CompetitionDetailsPage() {
       setInvitationError('')
       setCopyMessage('')
       setCopyError('')
+      setBirdSearch('')
+      setBirdCountError('')
+      setBirdCountMessage('')
+      setDraftBirds([])
       return
     }
 
@@ -167,8 +202,24 @@ export default function CompetitionDetailsPage() {
     }
   }, [validCompetitionId, currentUser?.id, reloadKey, location.key])
 
+  useEffect(() => {
+    setDraftBirds((myTeam?.birdCounts ?? []).map((bird) => ({
+      ...bird,
+      quantity: String(bird.count),
+    })))
+  }, [myTeam])
+
   const notFound = validCompetitionId === null || (error instanceof ApiError && error.status === 404)
   const timing = competition === null ? null : getCompetitionTiming(competition)
+  const canEditBirdCounts = Boolean(myTeam && timing !== null && timing !== 'upcoming')
+  const {
+    birds: catalogBirds,
+    isLoading: birdSearchLoading,
+    error: birdCatalogError,
+  } = useBirdSearch(getBirds, birdSearch, canEditBirdCounts)
+  const availableBirds = catalogBirds.filter(
+    (bird) => !draftBirds.some((selected) => selected.birdId === bird.id),
+  )
   const navigationNotice =
     typeof location.state === 'object' && location.state !== null
       ? (location.state as { updatedCompetitionName?: string; createdTeamName?: string })
@@ -222,6 +273,58 @@ export default function CompetitionDetailsPage() {
       setCopyMessage('Посилання скопійовано.')
     } catch {
       setCopyError('Не вдалося скопіювати посилання. Скопіюйте його вручну.')
+    }
+  }
+
+  function handleSelectBird(bird: Bird) {
+    if (draftBirds.some((selected) => selected.birdId === bird.id)) return
+    setDraftBirds((current) => [...current, {
+      birdId: bird.id,
+      nameUk: bird.nameUk,
+      nameLatin: bird.nameLatin,
+      count: 0,
+      quantity: '',
+    }])
+    setBirdCountError('')
+  }
+
+  function handleRemoveBird(birdId: number) {
+    setDraftBirds((current) => current.filter((bird) => bird.birdId !== birdId))
+    setBirdCountError('')
+  }
+
+  async function handleSaveBirdCounts() {
+    if (!myTeam || validCompetitionId === null || isSavingBirdCounts) return
+    const birds: { birdId: number; quantity: number }[] = []
+    for (const bird of draftBirds) {
+      const rawQuantity = bird.quantity.trim()
+      const quantity = Number(rawQuantity)
+      if (!/^(0|[1-9]\d*)$/.test(rawQuantity) || !Number.isSafeInteger(quantity)
+        || quantity > 2_147_483_647) {
+        setBirdCountError(`Введіть для «${bird.nameUk}» ціле число від 0 до 2 147 483 647.`)
+        return
+      }
+      birds.push({ birdId: bird.birdId, quantity })
+    }
+
+    setBirdCountError('')
+    setBirdCountMessage('')
+    setIsSavingBirdCounts(true)
+    try {
+      const synchronized = await synchronizeTeamBirdCounts(
+        myTeam.teamId,
+        validCompetitionId,
+        birds,
+      )
+      setMyTeam((current) => current
+        ? { ...current, birdCounts: synchronized }
+        : current)
+      setBirdSearch('')
+      setBirdCountMessage('Список птахів команди збережено.')
+    } catch (requestError) {
+      setBirdCountError(getBirdCountErrorMessage(requestError))
+    } finally {
+      setIsSavingBirdCounts(false)
     }
   }
 
@@ -366,6 +469,107 @@ export default function CompetitionDetailsPage() {
                   <dd>{myTeam.role === 'USER' ? 'Користувач' : 'Адміністратор'}</dd>
                 </div>
               </dl>
+              {draftBirds.length > 0 && (
+                <ul className="team-bird-counts" aria-label="Птахи команди">
+                  {draftBirds.map((bird) => (
+                    <li className="team-bird-counts__item" key={bird.birdId}>
+                      <div className="team-bird-counts__names">
+                        <strong>{bird.nameUk}</strong>
+                        <span>{bird.nameLatin}</span>
+                      </div>
+                      <input
+                        id={`team-bird-${bird.birdId}`}
+                        aria-label={`Кількість: ${bird.nameUk}`}
+                        aria-describedby="team-bird-counts-help"
+                        inputMode="numeric"
+                        min="0"
+                        max="2147483647"
+                        step="1"
+                        type="number"
+                        value={bird.quantity}
+                        disabled={!canEditBirdCounts || isSavingBirdCounts}
+                        onChange={(event) => setDraftBirds((current) => current.map((item) =>
+                          item.birdId === bird.birdId
+                            ? { ...item, quantity: event.target.value }
+                            : item))}
+                      />
+                      <button
+                        aria-label={`Прибрати «${bird.nameUk}» зі списку`}
+                        className="text-button team-bird-counts__delete"
+                        type="button"
+                        disabled={!canEditBirdCounts || isSavingBirdCounts}
+                        onClick={() => handleRemoveBird(bird.birdId)}
+                      >
+                        Прибрати
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <section className="team-bird-count-form" aria-labelledby="team-bird-count-form-title">
+                <h3 id="team-bird-count-form-title">Редагувати список птахів</h3>
+                {!canEditBirdCounts && (
+                  <p id="team-bird-counts-help">
+                    Редагування стане доступним після початку змагання.
+                  </p>
+                )}
+                {canEditBirdCounts && (
+                  <>
+                    <p id="team-bird-counts-help">
+                      Вкажіть підсумкову кількість; прибирання птаха видалить його зі списку після збереження.
+                    </p>
+                    <BirdSearchField
+                      id="team-bird-search"
+                      onChange={setBirdSearch}
+                      value={birdSearch}
+                    />
+                    {birdSearchLoading && <p role="status">Завантажуємо каталог…</p>}
+                    {birdCatalogError !== null && (
+                      <p className="auth-form__error" role="alert">
+                        Не вдалося завантажити каталог птахів.
+                      </p>
+                    )}
+                    {!birdSearchLoading && birdCatalogError === null && availableBirds.length === 0 && (
+                      <p>
+                        {draftBirds.length > 0
+                          ? 'Усі птахи з цього каталогу вже є у списку.'
+                          : 'Каталог птахів порожній.'}
+                      </p>
+                    )}
+                    {availableBirds.length > 0 && (
+                      <ul className="team-bird-count-form__options" aria-label="Доступні птахи">
+                        {availableBirds.map((bird) => (
+                          <li key={bird.id}>
+                            <span>
+                              <strong>{bird.nameUk}</strong>
+                              <em>{bird.nameLatin}</em>
+                            </span>
+                            <button
+                              aria-label={`Додати «${bird.nameUk}» до списку`}
+                              className="text-button"
+                              disabled={isSavingBirdCounts}
+                              onClick={() => handleSelectBird(bird)}
+                              type="button"
+                            >
+                              Додати
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+                <button
+                  className="competition-my-team__invite-button"
+                  type="button"
+                  disabled={!canEditBirdCounts || isSavingBirdCounts}
+                  onClick={handleSaveBirdCounts}
+                >
+                  {isSavingBirdCounts ? 'Зберігаємо…' : 'Зберегти список'}
+                </button>
+              </section>
+              {birdCountError && <p className="auth-form__error" role="alert">{birdCountError}</p>}
+              {birdCountMessage && <p className="success-message" role="status">{birdCountMessage}</p>}
               {invitationError && <p className="auth-form__error" role="alert">{invitationError}</p>}
               {invitation && (
                 <div className="competition-invitation">
